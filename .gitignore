@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+sample-1/app
+sample-1/app.exe
+sample-1/public/build/
+sample-1/public/hot
+sample-1/storage/framework/air*
+sample-1/hotel-2-clone/
