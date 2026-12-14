@@ -71,11 +71,20 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	roleRows, _, err := services.From(r).Roles.List(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	tab := strings.TrimSpace(r.URL.Query().Get("tab"))
+	if tab != "roles" {
+		tab = "users"
+	}
 	if r.WantsJSON() && r.Header.Get("X-Inertia") == "" {
 		return web.JSON(map[string]any{
 			"users":               data.Users,
 			"admins":              data.Admins,
 			"all_users":           data.Users,
+			"roles":               roleRows,
 			"all_roles":           data.AllRoles,
 			"all_permissions":     data.AllPermissions,
 			"every_permission":    data.AllPermissions,
@@ -88,12 +97,14 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("Admin/Admins/Index", inertia.Props{
 		"admins":            data.Admins,
 		"allUsers":          data.Users,
+		"roles":             roleRows,
 		"allRoles":          data.AllRoles,
 		"allPermissions":    data.AllPermissions,
 		"everyPermission":   data.AllPermissions,
 		"defaultAdminPerms": data.DefaultAdminPerms,
 		"roleDefaultPerms":  data.RoleDefaultPerms,
 		"allHotels":         data.AllHotels,
+		"initialTab":        tab,
 		"filters":           map[string]string{"q": filter.Query, "role": filter.Role, "permission": filter.Permission},
 	})
 }

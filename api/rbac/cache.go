@@ -2,6 +2,7 @@ package rbac
 
 import (
 	"context"
+	"os"
 	"sync"
 	"time"
 
@@ -106,7 +107,16 @@ func (c *CacheStore) GetOrLoad(ctx context.Context, userID, roleID int64, loader
 	return snap, nil
 }
 
-var defaultCache = NewCacheStore(60 * time.Second)
+func configuredCacheTTL() time.Duration {
+	if raw := os.Getenv("RBAC_CACHE_TTL"); raw != "" {
+		if d, err := time.ParseDuration(raw); err == nil && d > 0 {
+			return d
+		}
+	}
+	return 15 * time.Second
+}
+
+var defaultCache = NewCacheStore(configuredCacheTTL())
 
 // InvalidateUser evicts a single user's cached role & permissions immediately after mutation.
 func InvalidateUser(userID int64) { defaultCache.InvalidateUser(userID) }

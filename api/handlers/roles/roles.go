@@ -31,16 +31,28 @@ func (f *RoleForm) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	roles, allPerms, err := services.From(r).Roles.List(r)
+	roleRows, allPerms, err := services.From(r).Roles.List(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if r.WantsJSON() && r.Header.Get("X-Inertia") == "" {
-		return web.JSON(map[string]any{"roles": roles, "all_permissions": allPerms})
+		return web.JSON(map[string]any{"roles": roleRows, "all_permissions": allPerms})
 	}
-	return inertia.Render("Admin/Roles/Index", inertia.Props{
-		"roles":          roles,
-		"allPermissions": allPerms,
+	data, err := services.From(r).Users.List(r, services.UserFilter{})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Admins/Index", inertia.Props{
+		"admins":            data.Admins,
+		"allUsers":          data.Users,
+		"roles":             roleRows,
+		"allRoles":          data.AllRoles,
+		"allPermissions":    data.AllPermissions,
+		"everyPermission":   data.AllPermissions,
+		"defaultAdminPerms": data.DefaultAdminPerms,
+		"roleDefaultPerms":  data.RoleDefaultPerms,
+		"allHotels":         data.AllHotels,
+		"initialTab":        "roles",
 	})
 }
 
@@ -69,7 +81,7 @@ func Store(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{"role": created, "message": "Role created."}).WithStatus(http.StatusCreated)
 	}
 	inertia.Flash(r, "success", "New RBAC role created.")
-	return web.Redirect("/admin/roles")
+	return web.Redirect("/admin/users?tab=roles")
 }
 
 func Update(r *web.Request) *web.Response {
@@ -104,7 +116,7 @@ func Update(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{"role": updated, "message": "Role updated."})
 	}
 	inertia.Flash(r, "success", "RBAC role updated.")
-	return web.Redirect("/admin/roles")
+	return web.Redirect("/admin/users?tab=roles")
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -132,5 +144,5 @@ func Destroy(r *web.Request) *web.Response {
 		return web.NoContent()
 	}
 	inertia.Flash(r, "success", "RBAC role deleted.")
-	return web.Redirect("/admin/roles")
+	return web.Redirect("/admin/users?tab=roles")
 }

@@ -22,7 +22,8 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
     const role = auth?.role ?? '';
     const permissions = auth?.permissions ?? [];
     const isSuperAdmin = role === 'superadmin';
-    const isAdmin = role === 'admin' || isSuperAdmin;
+    const canManageUsers = isSuperAdmin || permissions.includes('admin.view') || permissions.includes('role.view');
+    const isAdmin = role !== 'hotelier' && role !== 'agent' && role !== '';
     const canManageBranding = isSuperAdmin || permissions.includes('branding.manage');
     const canViewAudit = isSuperAdmin || permissions.includes('audit.view');
     const user = auth?.user ?? null;
@@ -44,6 +45,25 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
         };
     }, []);
 
+    // Automatically re-sync live DB changes (e.g., direct PostgreSQL edits) when returning to this browser tab.
+    useEffect(() => {
+        let lastSync = Date.now();
+        const syncOnFocus = () => {
+            if (document.visibilityState !== 'visible') return;
+            if (document.querySelector('[role="dialog"]')) return;
+            const now = Date.now();
+            if (now - lastSync < 15000) return;
+            lastSync = now;
+            router.reload();
+        };
+        document.addEventListener('visibilitychange', syncOnFocus);
+        window.addEventListener('focus', syncOnFocus);
+        return () => {
+            document.removeEventListener('visibilitychange', syncOnFocus);
+            window.removeEventListener('focus', syncOnFocus);
+        };
+    }, []);
+
     useEffect(() => {
         document.documentElement.classList.toggle('dark', darkMode);
         window.localStorage.setItem('tf_theme', darkMode ? 'dark' : 'light');
@@ -62,7 +82,7 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
 
             <SidebarNav
                 isAdmin={isAdmin}
-                isSuperAdmin={isSuperAdmin}
+                isSuperAdmin={canManageUsers}
                 canManageBranding={canManageBranding}
                 canViewAudit={canViewAudit}
                 fullUrl={page.url}
@@ -100,11 +120,11 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                        {isSuperAdmin && (
+                        {canManageUsers && (
                             <Link
                                 href="/admin/users"
                                 className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition sm:px-3 sm:py-2 ${
-                                    page.url.startsWith('/admin/users') || page.url.startsWith('/admin/admins')
+                                    page.url.startsWith('/admin/users') || page.url.startsWith('/admin/admins') || page.url.startsWith('/admin/roles')
                                         ? 'border-[#1d70d8] bg-[#1d70d8] text-white'
                                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50 dark:border-white/15 dark:bg-white/10 dark:text-slate-100'
                                 }`}
@@ -112,7 +132,7 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
                                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z" />
                                 </svg>
-                                <span className="hidden sm:inline">Users</span>
+                                <span className="hidden sm:inline">Users &amp; Access</span>
                             </Link>
                         )}
                         {canManageBranding && (

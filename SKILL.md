@@ -76,7 +76,7 @@ Repository (Data Access & SQL Isolation)                   [api/repositories/<re
 ## 3. Cache-First RBAC Caching Strategy (`api/rbac/cache.go`)
 
 - **Read Path (Cache-First):**
-  - `rbac.Resolve(ctx, user)` checks an in-memory `sync.RWMutex` TTL cache (`defaultTTL = 60s`) keyed by `(userID, roleID)`.
+  - `rbac.Resolve(ctx, user)` checks an in-memory `sync.RWMutex` TTL cache (default `15s`, configurable via `RBAC_CACHE_TTL`) keyed by `(userID, roleID)`.
   - **Cache Hit:** O(1) lookup, **0 PostgreSQL queries** for `HasPermission`, `HasAnyPermission`, `PortalAccess`, `IsSuperAdmin`, `UserRole`, and `UserPermissionItems`.
   - **Cache Miss:** Loads `roles.*` + effective `permissions.*` (combining `role_permissions` defaults with `user_permissions` overrides) in one DB round-trip and caches the immutable `AuthSnapshot`.
 - **Write-Through Invalidation:**

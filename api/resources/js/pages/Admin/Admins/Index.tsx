@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 
 import { AdminAccountModal, type AdminAccountRow } from '@/components/AdminAccountModal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type { HotelOption } from '@/components/HotelScopePicker';
+import type { RoleRow } from '@/components/RoleFormModal';
+import { RolesTabPanel } from '@/components/RolesTabPanel';
 import { UserDirectoryCard } from '@/components/UserDirectoryCard';
 import { UserPermissionsModal } from '@/components/UserPermissionsModal';
 import { UsersFilterBar, type UserDirectoryFilters } from '@/components/UsersFilterBar';
@@ -13,22 +15,36 @@ import type { PermissionItem, RoleItem, SharedProps } from '@/types/models';
 interface Props {
     admins: AdminAccountRow[];
     allUsers?: AdminAccountRow[];
+    roles?: RoleRow[];
     allRoles?: RoleItem[];
     allPermissions: PermissionItem[];
     everyPermission?: PermissionItem[];
     defaultAdminPerms: string[];
     roleDefaultPerms?: Record<string, string[]>;
     allHotels?: HotelOption[];
+    initialTab?: 'users' | 'roles';
 }
 
-export default function SuperAdminUsersIndex({
-    admins, allUsers, allRoles = [], allPermissions, everyPermission, defaultAdminPerms, roleDefaultPerms = {}, allHotels = [],
+export default function UsersAndAccessIndex({
+    admins,
+    allUsers,
+    roles = [],
+    allRoles = [],
+    allPermissions,
+    everyPermission,
+    defaultAdminPerms,
+    roleDefaultPerms = {},
+    allHotels = [],
+    initialTab = 'users',
 }: Props) {
     const currentUserId = usePage<SharedProps>().props.auth?.user?.id ?? null;
-    const [modalOpen, setModalOpen] = useState(false);
-    const [editing, setEditing] = useState<AdminAccountRow | null>(null);
+    const [activeTab, setActiveTab] = useState<'users' | 'roles'>(initialTab === 'roles' ? 'roles' : 'users');
+    const [userModalOpen, setUserModalOpen] = useState(false);
+    const [editingUser, setEditingUser] = useState<AdminAccountRow | null>(null);
     const [viewingPerms, setViewingPerms] = useState<AdminAccountRow | null>(null);
-    const [deleting, setDeleting] = useState<AdminAccountRow | null>(null);
+    const [deletingUser, setDeletingUser] = useState<AdminAccountRow | null>(null);
+    const [roleModalOpen, setRoleModalOpen] = useState(false);
+    const [editingRole, setEditingRole] = useState<RoleRow | null>(null);
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const [filters, setFilters] = useState<UserDirectoryFilters>({
         showAllUsers: true,
@@ -62,60 +78,110 @@ export default function SuperAdminUsersIndex({
 
     return (
         <>
-            <Head title="Users - TripFactory" />
+            <Head title="Users & Access - TripFactory" />
             <AppLayout
-                title="Users"
-                subtitle="DB-driven RBAC directory: manage all users, roles, upgrades/downgrades, and permissions."
+                title="Users & Access Control"
+                subtitle="Unified DB-driven RBAC console: manage all users, roles, upgrades/downgrades, and live permissions in one place."
                 actions={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                            href="/admin/roles"
-                            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-[#0f2544] shadow-xs hover:bg-slate-50"
-                        >
-                            Manage Roles &rarr;
-                        </Link>
+                    activeTab === 'users' ? (
                         <button
                             type="button"
-                            onClick={() => { setEditing(null); setModalOpen(true); }}
+                            onClick={() => { setEditingUser(null); setUserModalOpen(true); }}
                             className="cursor-pointer rounded-xl bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] px-4 py-2.5 text-sm font-bold text-white shadow-sm"
                         >
                             + Add User
                         </button>
-                    </div>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => { setEditingRole(null); setRoleModalOpen(true); }}
+                            className="cursor-pointer rounded-xl bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] px-4 py-2.5 text-sm font-bold text-white shadow-sm"
+                        >
+                            + Create Role
+                        </button>
+                    )
                 }
             >
-                <UsersFilterBar
-                    filters={filters}
-                    panelOpen={filterPanelOpen}
-                    onTogglePanel={() => setFilterPanelOpen((prev) => !prev)}
-                    onChange={setFilters}
-                    allUsers={directoryUsers}
-                    allRoles={allRoles}
-                    adminsCount={admins.length}
-                    everyPermission={filterPermissions}
-                    matchedCount={visibleUsers.length}
-                />
+                {/* Unified Top Switcher: Users | Roles & Permissions */}
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('users')}
+                            className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-extrabold transition ${
+                                activeTab === 'users'
+                                    ? 'bg-[#0f2544] text-white shadow-xs'
+                                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+                            }`}
+                        >
+                            Users ({directoryUsers.length})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('roles')}
+                            className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-extrabold transition ${
+                                activeTab === 'roles'
+                                    ? 'bg-[#0f2544] text-white shadow-xs'
+                                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+                            }`}
+                        >
+                            Roles &amp; Permissions ({roles.length})
+                        </button>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => router.reload()}
+                        className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-blue-300 hover:text-[#1d70d8]"
+                    >
+                        Sync from DB
+                    </button>
+                </div>
 
-                {visibleUsers.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-                        <p className="text-sm font-bold text-[#0f2544]">No users match the selected filters.</p>
-                        <p className="mt-1 text-xs text-slate-500">Try clearing the role, permission, or user filter.</p>
-                    </div>
+                {activeTab === 'users' ? (
+                    <>
+                        <UsersFilterBar
+                            filters={filters}
+                            panelOpen={filterPanelOpen}
+                            onTogglePanel={() => setFilterPanelOpen((prev) => !prev)}
+                            onChange={setFilters}
+                            allUsers={directoryUsers}
+                            allRoles={allRoles}
+                            adminsCount={admins.length}
+                            everyPermission={filterPermissions}
+                            matchedCount={visibleUsers.length}
+                        />
+
+                        {visibleUsers.length === 0 ? (
+                            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+                                <p className="text-sm font-bold text-[#0f2544]">No users match the selected filters.</p>
+                                <p className="mt-1 text-xs text-slate-500">Try clearing the role, permission, or user filter.</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                {visibleUsers.map((adm) => (
+                                    <UserDirectoryCard
+                                        key={adm.id}
+                                        account={adm}
+                                        currentUserId={currentUserId}
+                                        superAdminCount={superAdminCount}
+                                        hotelById={hotelById}
+                                        onViewPermissions={(acc) => setViewingPerms(acc)}
+                                        onEdit={(acc) => { setEditingUser(acc); setUserModalOpen(true); }}
+                                        onDelete={(acc) => setDeletingUser(acc)}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                    </>
                 ) : (
-                    <div className="space-y-3">
-                        {visibleUsers.map((adm) => (
-                            <UserDirectoryCard
-                                key={adm.id}
-                                account={adm}
-                                currentUserId={currentUserId}
-                                superAdminCount={superAdminCount}
-                                hotelById={hotelById}
-                                onViewPermissions={(acc) => setViewingPerms(acc)}
-                                onEdit={(acc) => { setEditing(acc); setModalOpen(true); }}
-                                onDelete={(acc) => setDeleting(acc)}
-                            />
-                        ))}
-                    </div>
+                    <RolesTabPanel
+                        roles={roles}
+                        allPermissions={allPermissions}
+                        modalOpen={roleModalOpen}
+                        editing={editingRole}
+                        onOpenEdit={(role) => { setEditingRole(role); setRoleModalOpen(true); }}
+                        onCloseModal={() => { setRoleModalOpen(false); setEditingRole(null); }}
+                    />
                 )}
 
                 {viewingPerms && (
@@ -126,27 +192,27 @@ export default function SuperAdminUsersIndex({
                     />
                 )}
 
-                {modalOpen && (
+                {userModalOpen && (
                     <AdminAccountModal
-                        editing={editing}
+                        editing={editingUser}
                         currentUserId={currentUserId}
                         allRoles={allRoles}
                         allPermissions={allPermissions}
                         defaultPerms={defaultAdminPerms}
                         roleDefaultPerms={roleDefaultPerms}
                         allHotels={allHotels}
-                        onClose={() => { setModalOpen(false); setEditing(null); }}
+                        onClose={() => { setUserModalOpen(false); setEditingUser(null); }}
                     />
                 )}
 
                 <ConfirmDialog
-                    open={deleting !== null}
+                    open={deletingUser !== null}
                     title="Delete User Account?"
-                    message={`Permanently delete user "${deleting?.name ?? ''}" (${deleting?.email ?? ''})?`}
+                    message={`Permanently delete user "${deletingUser?.name ?? ''}" (${deletingUser?.email ?? ''})?`}
                     confirmLabel="Delete User"
-                    onCancel={() => setDeleting(null)}
+                    onCancel={() => setDeletingUser(null)}
                     onConfirm={() => {
-                        if (deleting) router.delete(`/admin/users/${deleting.id}`, { onFinish: () => setDeleting(null) });
+                        if (deletingUser) router.delete(`/admin/users/${deletingUser.id}`, { onFinish: () => setDeletingUser(null) });
                     }}
                 />
             </AppLayout>
