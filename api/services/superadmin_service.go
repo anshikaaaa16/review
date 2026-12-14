@@ -31,6 +31,7 @@ type AdminAccountInput struct {
 type AdminListData struct {
 	Admins            []AdminAccountRow
 	AllUsers          []AdminAccountRow
+	AllRoles          []models.Role
 	AllPermissions    []models.Permission
 	EveryPermission   []models.Permission
 	DefaultAdminPerms []string
@@ -45,6 +46,9 @@ func (s *AdminCoreService) ListAdmins(ctx context.Context) (AdminListData, error
 	}
 	allUsersRaw, err := s.users.ListAllUsers(ctx)
 	if err != nil {
+		return out, err
+	}
+	if out.AllRoles, err = s.users.ListAllRoles(ctx); err != nil {
 		return out, err
 	}
 	excluded := []string{

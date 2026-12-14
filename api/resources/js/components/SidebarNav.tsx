@@ -83,7 +83,7 @@ export function SidebarNav({ isAdmin, isSuperAdmin = false, canManageBranding = 
                 </Link>
                 {isSuperAdmin && (
                     <Link href="/admin/admins" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/admin/admins'))}>
-                        <NavIcon path={ICONS.shield} /><span>Admins &amp; Permissions</span>
+                        <NavIcon path={ICONS.shield} /><span>Users</span>
                     </Link>
                 )}
                 {isAdmin && (

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import type { AdminAccountRow } from '@/components/AdminAccountModal';
-import type { PermissionItem } from '@/types/models';
+import type { PermissionItem, RoleItem } from '@/types/models';
 
 export interface UserDirectoryFilters {
     showAllUsers: boolean;
@@ -17,31 +17,41 @@ interface Props {
     onTogglePanel: () => void;
     onChange: (next: UserDirectoryFilters) => void;
     allUsers: AdminAccountRow[];
+    allRoles: RoleItem[];
     adminsCount: number;
     everyPermission: PermissionItem[];
     matchedCount: number;
 }
 
-const ROLE_OPTIONS = [
-    { value: 'all', label: 'All Roles' },
-    { value: 'superadmin', label: 'SuperAdmin' },
-    { value: 'admin', label: 'Admin' },
-    { value: 'agent', label: 'Agent' },
-    { value: 'hotelier', label: 'Hotelier' },
-    { value: 'none', label: 'No Role' },
-];
+function formatRoleLabel(name: string): string {
+    if (!name) return 'No Role';
+    return name.charAt(0).toUpperCase() + name.slice(1);
+}
 
 export function UsersFilterBar({
-    filters, panelOpen, onTogglePanel, onChange, allUsers, adminsCount, everyPermission, matchedCount,
+    filters, panelOpen, onTogglePanel, onChange, allUsers, allRoles, adminsCount, everyPermission, matchedCount,
 }: Props) {
     const roleCounts = useMemo(() => {
-        const counts: Record<string, number> = { all: allUsers.length, superadmin: 0, admin: 0, agent: 0, hotelier: 0, none: 0 };
+        const counts: Record<string, number> = { all: allUsers.length, none: 0 };
+        for (const r of allRoles) counts[r.name] = 0;
         for (const u of allUsers) {
             const key = u.role || 'none';
             counts[key] = (counts[key] ?? 0) + 1;
         }
         return counts;
-    }, [allUsers]);
+    }, [allUsers, allRoles]);
+
+    // Build role filter options dynamically from the PostgreSQL `roles` table.
+    const roleOptions = useMemo(() => {
+        const opts = [{ value: 'all', label: 'All Roles' }];
+        for (const r of allRoles) {
+            opts.push({ value: r.name, label: formatRoleLabel(r.name) });
+        }
+        if ((roleCounts.none ?? 0) > 0) {
+            opts.push({ value: 'none', label: 'No Role' });
+        }
+        return opts;
+    }, [allRoles, roleCounts.none]);
 
     const permsByModule = useMemo(() => {
         const map = new Map<string, PermissionItem[]>();
@@ -68,24 +78,21 @@ export function UsersFilterBar({
                 <div className="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
+                        onClick={() => onChange({ ...filters, showAllUsers: true })}
+                        className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                            filters.showAllUsers ? 'bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                    >
+                        All Users ({allUsers.length})
+                    </button>
+                    <button
+                        type="button"
                         onClick={() => onChange({ ...filters, showAllUsers: false, role: 'all' })}
                         className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                             !filters.showAllUsers ? 'bg-[#0f2544] text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                         }`}
                     >
                         Admins &amp; SuperAdmins ({adminsCount})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            onChange({ ...filters, showAllUsers: true });
-                            if (!panelOpen) onTogglePanel();
-                        }}
-                        className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                            filters.showAllUsers ? 'bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                    >
-                        All Users ({allUsers.length})
                     </button>
                 </div>
 
@@ -130,7 +137,7 @@ export function UsersFilterBar({
                             )}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
-                            {ROLE_OPTIONS.map((opt) => {
+                            {roleOptions.map((opt) => {
                                 const active = filters.role === opt.value;
                                 return (
                                     <button
@@ -164,7 +171,9 @@ export function UsersFilterBar({
                                 {permsByModule.map(([mod, list]) => (
                                     <optgroup key={mod} label={mod.toUpperCase()}>
                                         {list.map((p) => (
-                                            <option key={p.id} value={p.name}>{p.name}</option>
+                                            <option key={p.id} value={p.name}>
+                                                {p.description ? `${p.description} (${p.name})` : p.name}
+                                            </option>
                                         ))}
                                     </optgroup>
                                 ))}

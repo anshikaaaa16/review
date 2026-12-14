@@ -18,6 +18,11 @@ func (PostgresUsersAdminRepo) ListAllUsers(ctx context.Context) ([]models.User, 
 	return model.Query[models.User]().OrderBy("id").Get(ctx)
 }
 
+func (PostgresUsersAdminRepo) ListAllRoles(ctx context.Context) ([]models.Role, error) {
+	rows, err := db.Select[models.Role](ctx, "SELECT * FROM roles ORDER BY id")
+	return orEmpty(rows), err
+}
+
 func (PostgresUsersAdminRepo) ListAllPermissions(ctx context.Context) ([]models.Permission, error) {
 	rows, err := db.Select[models.Permission](ctx, "SELECT * FROM permissions ORDER BY module, name")
 	return orEmpty(rows), err

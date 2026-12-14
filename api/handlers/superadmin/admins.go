@@ -16,6 +16,7 @@ func Index(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{
 			"admins":              data.Admins,
 			"all_users":           data.AllUsers,
+			"all_roles":           data.AllRoles,
 			"all_permissions":     data.AllPermissions,
 			"every_permission":    data.EveryPermission,
 			"default_admin_perms": data.DefaultAdminPerms,
@@ -25,6 +26,7 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("Admin/Admins/Index", inertia.Props{
 		"admins":            data.Admins,
 		"allUsers":          data.AllUsers,
+		"allRoles":          data.AllRoles,
 		"allPermissions":    data.AllPermissions,
 		"everyPermission":   data.EveryPermission,
 		"defaultAdminPerms": data.DefaultAdminPerms,

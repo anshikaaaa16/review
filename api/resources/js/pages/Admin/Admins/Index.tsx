@@ -5,13 +5,15 @@ import { AdminAccountModal, type AdminAccountRow } from '@/components/AdminAccou
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type { HotelOption } from '@/components/HotelScopePicker';
 import { UserDirectoryCard } from '@/components/UserDirectoryCard';
+import { UserPermissionsModal } from '@/components/UserPermissionsModal';
 import { UsersFilterBar, type UserDirectoryFilters } from '@/components/UsersFilterBar';
 import { AppLayout } from '@/layouts/AppLayout';
-import type { PermissionItem, SharedProps } from '@/types/models';
+import type { PermissionItem, RoleItem, SharedProps } from '@/types/models';
 
 interface Props {
     admins: AdminAccountRow[];
     allUsers?: AdminAccountRow[];
+    allRoles?: RoleItem[];
     allPermissions: PermissionItem[];
     everyPermission?: PermissionItem[];
     defaultAdminPerms: string[];
@@ -19,15 +21,16 @@ interface Props {
 }
 
 export default function SuperAdminAdminsIndex({
-    admins, allUsers, allPermissions, everyPermission, defaultAdminPerms, allHotels = [],
+    admins, allUsers, allRoles = [], allPermissions, everyPermission, defaultAdminPerms, allHotels = [],
 }: Props) {
     const currentUserId = usePage<SharedProps>().props.auth?.user?.id ?? null;
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<AdminAccountRow | null>(null);
+    const [viewingPerms, setViewingPerms] = useState<AdminAccountRow | null>(null);
     const [deleting, setDeleting] = useState<AdminAccountRow | null>(null);
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const [filters, setFilters] = useState<UserDirectoryFilters>({
-        showAllUsers: false,
+        showAllUsers: true,
         role: 'all',
         permission: '',
         userId: '',
@@ -54,10 +57,10 @@ export default function SuperAdminAdminsIndex({
 
     return (
         <>
-            <Head title="Admins, Users & Permissions - TripFactory" />
+            <Head title="Users - TripFactory" />
             <AppLayout
-                title="Admins & Permission Toggles"
-                subtitle="SuperAdmin console: manage platform admins, inspect all users (SuperAdmins, Admins, Agents, Hoteliers), and filter by role, permission, or user."
+                title="Users"
+                subtitle="Manage all platform users, inspect live permissions from the database, and filter by role, permission, or user."
                 actions={
                     <button
                         type="button"
@@ -74,6 +77,7 @@ export default function SuperAdminAdminsIndex({
                     onTogglePanel={() => setFilterPanelOpen((prev) => !prev)}
                     onChange={setFilters}
                     allUsers={directoryUsers}
+                    allRoles={allRoles}
                     adminsCount={admins.length}
                     everyPermission={filterPermissions}
                     matchedCount={visibleUsers.length}
@@ -85,19 +89,27 @@ export default function SuperAdminAdminsIndex({
                         <p className="mt-1 text-xs text-slate-500">Try clearing the role, permission, or user filter.</p>
                     </div>
                 ) : (
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                         {visibleUsers.map((adm) => (
                             <UserDirectoryCard
                                 key={adm.id}
                                 account={adm}
                                 currentUserId={currentUserId}
                                 hotelById={hotelById}
-                                highlightedPermission={filters.permission}
+                                onViewPermissions={(acc) => setViewingPerms(acc)}
                                 onEdit={(acc) => { setEditing(acc); setModalOpen(true); }}
                                 onDelete={(acc) => setDeleting(acc)}
                             />
                         ))}
                     </div>
+                )}
+
+                {viewingPerms && (
+                    <UserPermissionsModal
+                        account={viewingPerms}
+                        everyPermission={filterPermissions}
+                        onClose={() => setViewingPerms(null)}
+                    />
                 )}
 
                 {modalOpen && (

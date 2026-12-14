@@ -122,6 +122,12 @@ export interface AuditLog {
     created_at: string;
 }
 
+export interface RoleItem {
+    id: number;
+    name: string;
+    description: string | null;
+}
+
 export interface PermissionItem {
     id: number;
     name: string;
