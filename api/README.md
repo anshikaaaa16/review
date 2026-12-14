@@ -1,4 +1,4 @@
-# TripFactory Backend & Operations Portal (`sample-1`)
+# TripFactory Backend & Operations Portal (`api`)
 
 Go (`go.laravel.com`) + PostgreSQL + React 19 (Inertia.js) backend powering the **SuperAdmin, Admin & Hotelier Portals** and the stateless **`/api/v1/*` B2B Travel Agent API**.
 
@@ -9,7 +9,7 @@ See the root [`../README.md`](../README.md) for full local setup, demo credentia
 ## Clean Layered Architecture (Controller → Service → Repository)
 
 ```text
-sample-1/
+api/
 ├── main.go                    # Application entry point
 ├── bootstrap/app.go           # Framework wiring (routes, middleware, DB, DI services)
 ├── routes/
