@@ -14,6 +14,15 @@ func (PostgresUsersAdminRepo) ListAdminsAndSuperAdmins(ctx context.Context, role
 	return model.Query[models.User]().WhereIn("role_id", roleIDs).OrderBy("id").Get(ctx)
 }
 
+func (PostgresUsersAdminRepo) ListAllUsers(ctx context.Context) ([]models.User, error) {
+	return model.Query[models.User]().OrderBy("id").Get(ctx)
+}
+
+func (PostgresUsersAdminRepo) ListAllPermissions(ctx context.Context) ([]models.Permission, error) {
+	rows, err := db.Select[models.Permission](ctx, "SELECT * FROM permissions ORDER BY module, name")
+	return orEmpty(rows), err
+}
+
 func (PostgresUsersAdminRepo) ListAssignablePermissions(ctx context.Context, excluded []string) ([]models.Permission, error) {
 	rows, err := db.Select[models.Permission](ctx, "SELECT * FROM permissions WHERE name NOT IN (?) ORDER BY module, name", db.In(excluded))
 	return orEmpty(rows), err

@@ -28,56 +28,71 @@ type AdminAccountInput struct {
 	AssignedHotelIDs              []int64
 }
 
-func (s *AdminCoreService) ListAdmins(ctx context.Context) ([]AdminAccountRow, []models.Permission, []string, []repositories.HotelOption, error) {
+type AdminListData struct {
+	Admins            []AdminAccountRow
+	AllUsers          []AdminAccountRow
+	AllPermissions    []models.Permission
+	EveryPermission   []models.Permission
+	DefaultAdminPerms []string
+	AllHotels         []repositories.HotelOption
+}
+
+func (s *AdminCoreService) ListAdmins(ctx context.Context) (AdminListData, error) {
+	var out AdminListData
 	adminRoleID, err := rbac.RoleIDByName(ctx, models.RoleAdmin)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return out, err
 	}
-	superRoleID, err := rbac.RoleIDByName(ctx, models.RoleSuperAdmin)
+	allUsersRaw, err := s.users.ListAllUsers(ctx)
 	if err != nil {
-		return nil, nil, nil, nil, err
-	}
-	users, err := s.users.ListAdminsAndSuperAdmins(ctx, []int64{superRoleID, adminRoleID})
-	if err != nil {
-		return nil, nil, nil, nil, err
+		return out, err
 	}
 	excluded := []string{
 		models.PermissionCatalogSearch, models.PermissionBookingCreate, models.PermissionHotelUpdate,
 		models.PermissionAdminView, models.PermissionAdminCreate, models.PermissionAdminUpdate, models.PermissionAdminDelete,
 	}
-	allPerms, err := s.users.ListAssignablePermissions(ctx, excluded)
-	if err != nil {
-		return nil, nil, nil, nil, err
+	if out.AllPermissions, err = s.users.ListAssignablePermissions(ctx, excluded); err != nil {
+		return out, err
 	}
-	defaultPerms, err := s.users.ListRolePermissionNames(ctx, adminRoleID)
-	if err != nil {
-		return nil, nil, nil, nil, err
+	if out.EveryPermission, err = s.users.ListAllPermissions(ctx); err != nil {
+		return out, err
 	}
-	hotels, err := s.users.ListHotelOptions(ctx)
-	if err != nil {
-		return nil, nil, nil, nil, err
+	if out.DefaultAdminPerms, err = s.users.ListRolePermissionNames(ctx, adminRoleID); err != nil {
+		return out, err
 	}
-	rows := make([]AdminAccountRow, 0, len(users))
-	for _, u := range users {
+	if out.AllHotels, err = s.users.ListHotelOptions(ctx); err != nil {
+		return out, err
+	}
+
+	out.Admins = make([]AdminAccountRow, 0)
+	out.AllUsers = make([]AdminAccountRow, 0, len(allUsersRaw))
+	for _, u := range allUsersRaw {
 		rn, err := rbac.UserRole(ctx, &u)
 		if err != nil {
-			return nil, nil, nil, nil, err
+			return out, err
 		}
 		perms, err := rbac.UserPermissions(ctx, &u)
 		if err != nil {
-			return nil, nil, nil, nil, err
+			return out, err
 		}
 		scope, assigned := rbac.HotelScopeAll, []int64{}
 		if rn == models.RoleAdmin {
 			if restricted, ids, err := rbac.AdminHotelScope(ctx, &u); err != nil {
-				return nil, nil, nil, nil, err
+				return out, err
 			} else if restricted {
 				scope, assigned = rbac.HotelScopeAssigned, ids
 			}
 		}
-		rows = append(rows, AdminAccountRow{ID: u.ID, Name: u.Name, Email: u.Email, Role: rn, Permissions: perms, HotelScope: scope, AssignedHotelIDs: assigned})
+		row := AdminAccountRow{
+			ID: u.ID, Name: u.Name, Email: u.Email, Role: rn,
+			Permissions: perms, HotelScope: scope, AssignedHotelIDs: assigned,
+		}
+		out.AllUsers = append(out.AllUsers, row)
+		if rn == models.RoleSuperAdmin || rn == models.RoleAdmin {
+			out.Admins = append(out.Admins, row)
+		}
 	}
-	return rows, allPerms, defaultPerms, hotels, nil
+	return out, nil
 }
 
 func (s *AdminCoreService) CreateAdmin(ctx context.Context, in AdminAccountInput, rawPassword string) (int64, string, string, error) {

@@ -23,6 +23,8 @@ type UsersAdminRepository interface {
 	CreateHotelier(ctx context.Context, u *models.User, createdBy *int64) (bool, error)
 	DeleteUserModel(ctx context.Context, u *models.User) error
 	ListAdminsAndSuperAdmins(ctx context.Context, roleIDs []int64) ([]models.User, error)
+	ListAllUsers(ctx context.Context) ([]models.User, error)
+	ListAllPermissions(ctx context.Context) ([]models.Permission, error)
 	ListAssignablePermissions(ctx context.Context, excluded []string) ([]models.Permission, error)
 	ListRolePermissionNames(ctx context.Context, roleID int64) ([]string, error)
 	ListHotelOptions(ctx context.Context) ([]HotelOption, error)
