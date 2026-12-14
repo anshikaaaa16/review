@@ -1,17 +1,15 @@
 package agentapi
 
 import (
-	"strings"
+	"errors"
 
-	"go.laravel.com/db"
-	"go.laravel.com/hash"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/audit"
 	"app/models"
+	"app/services"
 )
 
 type UpdateAccountForm struct {
@@ -52,37 +50,16 @@ func UpdateProfile(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-
-	if err := model.Update(r, user, db.Values{
-		"name": strings.TrimSpace(form.Name),
-	}); err != nil {
+	agency, err := services.From(r).Auth.UpdateAgentAccount(r, user, form.Name, form.AgencyName, form.ContactPhone, form.City, form.Country)
+	if err != nil {
 		return web.Fail(err)
 	}
-
-	var agency *models.AgentProfile
-	if p, err := model.Query[models.AgentProfile]().WhereEq("user_id", user.ID).First(r); err == nil {
-		agencyName := strings.TrimSpace(form.AgencyName)
-		if agencyName == "" {
-			agencyName = p.AgencyName
-		}
-		if err := model.Update(r, &p, db.Values{
-			"agency_name":   agencyName,
-			"contact_phone": trimOpt(form.ContactPhone),
-			"city":          trimOpt(form.City),
-			"country":       trimOpt(form.Country),
-		}); err != nil {
-			return web.Fail(err)
-		}
-		agency = &p
-	}
-
 	audit.Record(r, audit.Entry{
 		EntityType: "account",
 		EntityID:   audit.Int64Ptr(user.ID),
 		Action:     "agent.profile_updated",
 		Summary:    "Travel Agent updated account profile (" + user.Email + ")",
 	})
-
 	return web.JSON(map[string]any{
 		"message": "Account profile updated successfully.",
 		"user":    user,
@@ -99,41 +76,19 @@ func UpdatePassword(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-
-	if !hash.Check(form.CurrentPassword, user.Password) {
-		return web.Invalid("current_password", "Current password is incorrect.")
-	}
-	if form.Password != form.PasswordConfirmation {
-		return web.Invalid("password_confirmation", "Password confirmation does not match.")
-	}
-
-	hashed, err := hash.Make(r, form.Password)
-	if err != nil {
+	if err := services.From(r).Auth.ChangePassword(r, user, form.CurrentPassword, form.Password, form.PasswordConfirmation); err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			return web.Invalid(ve.Field, ve.Message)
+		}
 		return web.Fail(err)
 	}
-	if err := model.Update(r, user, db.Values{"password": hashed}); err != nil {
-		return web.Fail(err)
-	}
-
 	audit.Record(r, audit.Entry{
 		EntityType: "account",
 		EntityID:   audit.Int64Ptr(user.ID),
 		Action:     "agent.password_changed",
 		Summary:    "Travel Agent changed account password (" + user.Email + ")",
 	})
-
-	return web.JSON(map[string]any{
-		"message": "Password updated successfully.",
-	})
+	return web.JSON(map[string]any{"message": "Password updated successfully."})
 }
 
-func trimOpt(s *string) *string {
-	if s == nil {
-		return nil
-	}
-	v := strings.TrimSpace(*s)
-	if v == "" {
-		return nil
-	}
-	return &v
-}

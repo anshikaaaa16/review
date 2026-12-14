@@ -1,336 +1,235 @@
 package roomtypes
 
 import (
-	"fmt"
-	"strconv"
+"errors"
+"fmt"
+"strconv"
 
-	"go.laravel.com/auth"
-	"go.laravel.com/db"
-	"go.laravel.com/inertia"
-	"go.laravel.com/model"
-	"go.laravel.com/web"
+"go.laravel.com/auth"
+"go.laravel.com/inertia"
+"go.laravel.com/numeric"
+"go.laravel.com/web"
 
-	"app/audit"
-	"app/models"
-	"app/policies"
+"app/audit"
+"app/models"
+"app/policies"
+"app/services"
 )
 
+func loadHotel(r *web.Request, policy func(*models.Hotel) auth.Ability[models.User]) (*models.Hotel, *web.Response) {
+id, err := strconv.ParseInt(r.PathValue("hotel"), 10, 64)
+if err != nil || id <= 0 {
+return nil, web.Abort(404)
+}
+h, err := services.From(r).Hotels.FindHotel(r, id)
+if err != nil {
+if errors.Is(err, services.ErrNotFound) {
+return nil, web.Abort(404)
+}
+return nil, web.Fail(err)
+}
+if err := auth.Authorize(r, policy(h)); err != nil {
+return nil, web.Fail(err)
+}
+return h, nil
+}
+
+func loadRoomType(r *web.Request, hotelID int64) (*models.RoomType, *web.Response) {
+rtID, err := strconv.ParseInt(r.PathValue("room_type"), 10, 64)
+if err != nil || rtID <= 0 {
+return nil, web.Abort(404)
+}
+rt, err := services.From(r).Rooms.FindRoomType(r, hotelID, rtID)
+if err != nil {
+if errors.Is(err, services.ErrNotFound) {
+return nil, web.Abort(404)
+}
+return nil, web.Fail(err)
+}
+return rt, nil
+}
+
 func Index(r *web.Request) *web.Response {
-	hotel, err := model.FromRoute[models.Hotel](r, "hotel")
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if err := auth.Authorize(r, policies.ViewHotel(&hotel)); err != nil {
-		return web.Fail(err)
-	}
-
-	roomTypes, err := model.Query[models.RoomType]().
-		WhereEq("hotel_id", hotel.ID).
-		OrderBy("id").
-		Get(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	return web.JSON(map[string]any{
-		"room_types": roomTypes,
-	})
+hotel, fail := loadHotel(r, policies.ViewHotel)
+if fail != nil {
+return fail
+}
+rts, err := services.From(r).Rooms.ListRoomTypes(r, hotel.ID)
+if err != nil {
+return web.Fail(err)
+}
+return web.JSON(map[string]any{"room_types": rts})
 }
 
 func Show(r *web.Request) *web.Response {
-	hotel, err := model.FromRoute[models.Hotel](r, "hotel")
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if err := auth.Authorize(r, policies.ViewHotel(&hotel)); err != nil {
-		return web.Fail(err)
-	}
-
-	roomType, err := model.Query[models.RoomType]().
-		WhereEq("hotel_id", hotel.ID).
-		FromRoute(r, "room_type")
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	return web.JSON(map[string]any{
-		"room_type": roomType,
-	})
+hotel, fail := loadHotel(r, policies.ViewHotel)
+if fail != nil {
+return fail
+}
+rt, fail := loadRoomType(r, hotel.ID)
+if fail != nil {
+return fail
+}
+return web.JSON(map[string]any{"room_type": rt})
 }
 
 func Store(r *web.Request) *web.Response {
-	hotel, err := model.FromRoute[models.Hotel](r, "hotel")
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if err := auth.Authorize(r, policies.UpdateHotel(&hotel)); err != nil {
-		return web.Fail(err)
-	}
-
-	form, err := r.Validate[StoreRoomType]()
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if form.BasePrice.Sign() <= 0 {
-		return web.Invalid("base_price", "The base_price field must be greater than 0.")
-	}
-	if form.BasePrice.Scale() > 2 {
-		return web.Invalid("base_price", "The base_price field must have at most 2 decimal places.")
-	}
-	if form.DefaultPlatformAllotment > form.TotalRooms {
-		return web.Invalid("default_platform_allotment", "Platform allotment cannot exceed total_rooms.")
-	}
-
-	currency := form.Currency
-	if currency == "" {
-		currency = "INR"
-	}
-
-	isActive := true
-	if form.IsActive != nil {
-		isActive = *form.IsActive
-	}
-
-	bookingMode := form.BookingMode
-	if bookingMode == "" {
-		bookingMode = models.BookingModeInstant
-	}
-	if bookingMode != models.BookingModeInstant && bookingMode != models.BookingModeApprovalRequired {
-		return web.Invalid("booking_mode", "Booking mode must be 'instant' or 'approval_required'.")
-	}
-
-	roomType := models.RoomType{
-		HotelID:                  hotel.ID,
-		Name:                     form.Name,
-		Description:              form.Description,
-		MaxOccupancy:             form.MaxOccupancy,
-		TotalRooms:               form.TotalRooms,
-		BasePrice:                form.BasePrice,
-		Currency:                 currency,
-		DefaultPlatformAllotment: form.DefaultPlatformAllotment,
-		BookingMode:              bookingMode,
-		IsActive:                 isActive,
-	}
-	if err := model.Create(r, &roomType); err != nil {
-		if db.IsUniqueViolation(err) {
-			return web.Invalid("name", "A room type with this name already exists for this hotel.")
-		}
-
-		return web.Fail(err)
-	}
-
-	audit.Record(r, audit.Entry{
-		HotelID:    audit.Int64Ptr(hotel.ID),
-		HotelName:  audit.StrPtr(hotel.Name),
-		EntityType: "room_type",
-		EntityID:   audit.Int64Ptr(roomType.ID),
-		Action:     "room_type.created",
-		Summary:    fmt.Sprintf("Added room type \"%s\" (%s %s, allotment %d, mode: %s)", roomType.Name, roomType.Currency, roomType.BasePrice.String(), roomType.DefaultPlatformAllotment, roomType.BookingMode),
-		NewValues:  map[string]any{"name": roomType.Name, "base_price": roomType.BasePrice.String(), "currency": roomType.Currency, "total_rooms": roomType.TotalRooms, "default_platform_allotment": roomType.DefaultPlatformAllotment, "booking_mode": roomType.BookingMode},
-	})
-
-	if wantsJSON(r) {
-		return web.Created(map[string]any{
-			"room_type": roomType,
-		})
-	}
-
-	inertia.Flash(r, "success", "Room type created.")
-
-	return web.Redirect("/hotels/" + strconv.FormatInt(hotel.ID, 10))
+hotel, fail := loadHotel(r, policies.UpdateHotel)
+if fail != nil {
+return fail
+}
+form, err := r.Validate[StoreRoomType]()
+if err != nil {
+return web.Fail(err)
+}
+isActive := true
+if form.IsActive != nil {
+isActive = *form.IsActive
+}
+rt, err := services.From(r).Rooms.CreateRoomType(r, models.RoomType{
+HotelID: hotel.ID, Name: form.Name, Description: form.Description, MaxOccupancy: form.MaxOccupancy,
+TotalRooms: form.TotalRooms, BasePrice: form.BasePrice, Currency: form.Currency,
+DefaultPlatformAllotment: form.DefaultPlatformAllotment, BookingMode: form.BookingMode, IsActive: isActive,
+})
+if err != nil {
+var ve *services.ValidationError
+if errors.As(err, &ve) {
+return web.Invalid(ve.Field, ve.Message)
+}
+return web.Fail(err)
+}
+audit.Record(r, audit.Entry{
+HotelID: audit.Int64Ptr(hotel.ID), HotelName: audit.StrPtr(hotel.Name), EntityType: "room_type", EntityID: audit.Int64Ptr(rt.ID),
+Action:    "room_type.created",
+Summary:   fmt.Sprintf("Added room type \"%s\" (%s %s, allotment %d, mode: %s)", rt.Name, rt.Currency, rt.BasePrice.String(), rt.DefaultPlatformAllotment, rt.BookingMode),
+NewValues: map[string]any{"name": rt.Name, "base_price": rt.BasePrice.String(), "currency": rt.Currency, "total_rooms": rt.TotalRooms, "default_platform_allotment": rt.DefaultPlatformAllotment, "booking_mode": rt.BookingMode},
+})
+if wantsJSON(r) {
+return web.Created(map[string]any{"room_type": rt})
+}
+inertia.Flash(r, "success", "Room type created.")
+return web.Redirect("/hotels/" + strconv.FormatInt(hotel.ID, 10))
 }
 
 func Update(r *web.Request) *web.Response {
-	hotel, err := model.FromRoute[models.Hotel](r, "hotel")
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if err := auth.Authorize(r, policies.UpdateHotel(&hotel)); err != nil {
-		return web.Fail(err)
-	}
-
-	roomType, err := model.Query[models.RoomType]().
-		WhereEq("hotel_id", hotel.ID).
-		FromRoute(r, "room_type")
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	form, err := r.Validate[UpdateRoomType]()
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if price, present := form.BasePrice.Get(); present {
-		if price.Sign() <= 0 {
-			return web.Invalid("base_price", "The base_price field must be greater than 0.")
-		}
-		if price.Scale() > 2 {
-			return web.Invalid("base_price", "The base_price field must have at most 2 decimal places.")
-		}
-	}
-
-	effectiveTotal := roomType.TotalRooms
-	if v, present := form.TotalRooms.Get(); present {
-		effectiveTotal = v
-	}
-
-	effectiveAllotment := roomType.DefaultPlatformAllotment
-	if v, present := form.DefaultPlatformAllotment.Get(); present {
-		effectiveAllotment = v
-	}
-
-	if effectiveAllotment > effectiveTotal {
-		return web.Invalid("default_platform_allotment", "Platform allotment cannot exceed total_rooms.")
-	}
-
-	if bm, present := form.BookingMode.Get(); present {
-		if bm != models.BookingModeInstant && bm != models.BookingModeApprovalRequired {
-			return web.Invalid("booking_mode", "Booking mode must be 'instant' or 'approval_required'.")
-		}
-	}
-
-	beforeSnap := map[string]any{
-		"name": roomType.Name, "base_price": roomType.BasePrice.String(), "currency": roomType.Currency,
-		"total_rooms": roomType.TotalRooms, "default_platform_allotment": roomType.DefaultPlatformAllotment,
-		"booking_mode": roomType.BookingMode, "is_active": roomType.IsActive,
-	}
-
-	if err := model.Update(r, &roomType, db.Values{
-		"name":                       form.Name,
-		"description":                form.Description,
-		"max_occupancy":              form.MaxOccupancy,
-		"total_rooms":                form.TotalRooms,
-		"base_price":                 form.BasePrice,
-		"currency":                   form.Currency,
-		"default_platform_allotment": form.DefaultPlatformAllotment,
-		"booking_mode":               form.BookingMode,
-		"is_active":                  form.IsActive,
-	}); err != nil {
-		if db.IsUniqueViolation(err) {
-			return web.Invalid("name", "A room type with this name already exists for this hotel.")
-		}
-
-		return web.Fail(err)
-	}
-
-	audit.Record(r, audit.Entry{
-		HotelID:    audit.Int64Ptr(hotel.ID),
-		HotelName:  audit.StrPtr(hotel.Name),
-		EntityType: "room_type",
-		EntityID:   audit.Int64Ptr(roomType.ID),
-		Action:     "room_type.updated",
-		Summary:    fmt.Sprintf("Updated room type \"%s\" (base price %s %s, allotment %d, mode: %s)", roomType.Name, roomType.Currency, roomType.BasePrice.String(), roomType.DefaultPlatformAllotment, roomType.BookingMode),
-		OldValues:  beforeSnap,
-		NewValues: map[string]any{
-			"name": roomType.Name, "base_price": roomType.BasePrice.String(), "currency": roomType.Currency,
-			"total_rooms": roomType.TotalRooms, "default_platform_allotment": roomType.DefaultPlatformAllotment,
-			"booking_mode": roomType.BookingMode, "is_active": roomType.IsActive,
-		},
-	})
-
-	if wantsJSON(r) {
-		return web.JSON(map[string]any{
-			"room_type": roomType,
-		})
-	}
-
-	inertia.Flash(r, "success", "Room type updated.")
-
-	return web.Redirect("/hotels/" + strconv.FormatInt(hotel.ID, 10))
+hotel, fail := loadHotel(r, policies.UpdateHotel)
+if fail != nil {
+return fail
+}
+rt, fail := loadRoomType(r, hotel.ID)
+if fail != nil {
+return fail
+}
+form, err := r.Validate[UpdateRoomType]()
+if err != nil {
+return web.Fail(err)
+}
+var newPrice *numeric.Decimal
+if p, ok := form.BasePrice.Get(); ok {
+newPrice = &p
+}
+var newTotal, newAllot *int
+if v, ok := form.TotalRooms.Get(); ok {
+newTotal = &v
+}
+if v, ok := form.DefaultPlatformAllotment.Get(); ok {
+newAllot = &v
+}
+var newMode *string
+if v, ok := form.BookingMode.Get(); ok {
+newMode = &v
+}
+beforeSnap := map[string]any{
+"name": rt.Name, "base_price": rt.BasePrice.String(), "currency": rt.Currency,
+"total_rooms": rt.TotalRooms, "default_platform_allotment": rt.DefaultPlatformAllotment,
+"booking_mode": rt.BookingMode, "is_active": rt.IsActive,
+}
+if err := services.From(r).Rooms.UpdateRoomType(r, rt, map[string]any{
+"name": form.Name, "description": form.Description, "max_occupancy": form.MaxOccupancy,
+"total_rooms": form.TotalRooms, "base_price": form.BasePrice, "currency": form.Currency,
+"default_platform_allotment": form.DefaultPlatformAllotment, "booking_mode": form.BookingMode, "is_active": form.IsActive,
+}, newPrice, newTotal, newAllot, newMode); err != nil {
+var ve *services.ValidationError
+if errors.As(err, &ve) {
+return web.Invalid(ve.Field, ve.Message)
+}
+return web.Fail(err)
+}
+audit.Record(r, audit.Entry{
+HotelID: audit.Int64Ptr(hotel.ID), HotelName: audit.StrPtr(hotel.Name), EntityType: "room_type", EntityID: audit.Int64Ptr(rt.ID),
+Action:    "room_type.updated",
+Summary:   fmt.Sprintf("Updated room type \"%s\" (base price %s %s, allotment %d, mode: %s)", rt.Name, rt.Currency, rt.BasePrice.String(), rt.DefaultPlatformAllotment, rt.BookingMode),
+OldValues: beforeSnap,
+NewValues: map[string]any{
+"name": rt.Name, "base_price": rt.BasePrice.String(), "currency": rt.Currency,
+"total_rooms": rt.TotalRooms, "default_platform_allotment": rt.DefaultPlatformAllotment,
+"booking_mode": rt.BookingMode, "is_active": rt.IsActive,
+},
+})
+if wantsJSON(r) {
+return web.JSON(map[string]any{"room_type": rt})
+}
+inertia.Flash(r, "success", "Room type updated.")
+return web.Redirect("/hotels/" + strconv.FormatInt(hotel.ID, 10))
 }
 
 func Destroy(r *web.Request) *web.Response {
-	hotel, err := model.FromRoute[models.Hotel](r, "hotel")
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if err := auth.Authorize(r, policies.UpdateHotel(&hotel)); err != nil {
-		return web.Fail(err)
-	}
-
-	roomType, err := model.Query[models.RoomType]().
-		WhereEq("hotel_id", hotel.ID).
-		FromRoute(r, "room_type")
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	oldSnap := map[string]any{"name": roomType.Name, "base_price": roomType.BasePrice.String(), "booking_mode": roomType.BookingMode}
-	deletedID := roomType.ID
-	if err := model.Delete(r, &roomType); err != nil {
-		return web.Fail(err)
-	}
-
-	audit.Record(r, audit.Entry{
-		HotelID:    audit.Int64Ptr(hotel.ID),
-		HotelName:  audit.StrPtr(hotel.Name),
-		EntityType: "room_type",
-		EntityID:   audit.Int64Ptr(deletedID),
-		Action:     "room_type.deleted",
-		Summary:    fmt.Sprintf("Deleted room type \"%s\" from \"%s\"", roomType.Name, hotel.Name),
-		OldValues:  oldSnap,
-	})
-
-	if wantsJSON(r) {
-		return web.NoContent()
-	}
-
-	inertia.Flash(r, "success", "Room type deleted.")
-
-	return web.Redirect("/hotels/" + strconv.FormatInt(hotel.ID, 10))
+hotel, fail := loadHotel(r, policies.UpdateHotel)
+if fail != nil {
+return fail
+}
+rt, fail := loadRoomType(r, hotel.ID)
+if fail != nil {
+return fail
+}
+oldSnap := map[string]any{"name": rt.Name, "base_price": rt.BasePrice.String(), "booking_mode": rt.BookingMode}
+deletedID := rt.ID
+if err := services.From(r).Rooms.DeleteRoomType(r, rt); err != nil {
+return web.Fail(err)
+}
+audit.Record(r, audit.Entry{
+HotelID: audit.Int64Ptr(hotel.ID), HotelName: audit.StrPtr(hotel.Name), EntityType: "room_type", EntityID: audit.Int64Ptr(deletedID),
+Action: "room_type.deleted", Summary: fmt.Sprintf("Deleted room type \"%s\" from \"%s\"", rt.Name, hotel.Name), OldValues: oldSnap,
+})
+if wantsJSON(r) {
+return web.NoContent()
+}
+inertia.Flash(r, "success", "Room type deleted.")
+return web.Redirect("/hotels/" + strconv.FormatInt(hotel.ID, 10))
 }
 
-// UpdateBookingMode lets hotels quickly switch a room type between instant-book and approval-required anytime.
 func UpdateBookingMode(r *web.Request) *web.Response {
-	hotel, err := model.FromRoute[models.Hotel](r, "hotel")
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := auth.Authorize(r, policies.UpdateHotel(&hotel)); err != nil {
-		return web.Fail(err)
-	}
-	roomType, err := model.Query[models.RoomType]().WhereEq("hotel_id", hotel.ID).FromRoute(r, "room_type")
-	if err != nil {
-		return web.Fail(err)
-	}
-	form, err := r.Validate[UpdateBookingModeForm]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	if form.BookingMode != models.BookingModeInstant && form.BookingMode != models.BookingModeApprovalRequired {
-		return web.Invalid("booking_mode", "Booking mode must be 'instant' or 'approval_required'.")
-	}
-	oldMode := roomType.BookingMode
-	if _, err := db.Exec(r, "UPDATE room_types SET booking_mode = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", form.BookingMode, roomType.ID); err != nil {
-		return web.Fail(err)
-	}
-	roomType.BookingMode = form.BookingMode
-
-	audit.Record(r, audit.Entry{
-		HotelID:    audit.Int64Ptr(hotel.ID),
-		HotelName:  audit.StrPtr(hotel.Name),
-		EntityType: "room_type",
-		EntityID:   audit.Int64Ptr(roomType.ID),
-		Action:     "room_type.booking_mode_changed",
-		Summary:    fmt.Sprintf("Changed \"%s\" booking mode from %s to %s", roomType.Name, oldMode, form.BookingMode),
-		OldValues:  map[string]any{"booking_mode": oldMode},
-		NewValues:  map[string]any{"booking_mode": form.BookingMode},
-	})
-
-	if wantsJSON(r) {
-		return web.JSON(map[string]any{"room_type": roomType})
-	}
-	inertia.Flash(r, "success", "Room booking mode updated.")
-	return web.Redirect("/hotels/" + strconv.FormatInt(hotel.ID, 10))
+hotel, fail := loadHotel(r, policies.UpdateHotel)
+if fail != nil {
+return fail
+}
+rt, fail := loadRoomType(r, hotel.ID)
+if fail != nil {
+return fail
+}
+form, err := r.Validate[UpdateBookingModeForm]()
+if err != nil {
+return web.Fail(err)
+}
+oldMode, err := services.From(r).Rooms.UpdateBookingMode(r, rt, form.BookingMode)
+if err != nil {
+var ve *services.ValidationError
+if errors.As(err, &ve) {
+return web.Invalid(ve.Field, ve.Message)
+}
+return web.Fail(err)
+}
+audit.Record(r, audit.Entry{
+HotelID: audit.Int64Ptr(hotel.ID), HotelName: audit.StrPtr(hotel.Name), EntityType: "room_type", EntityID: audit.Int64Ptr(rt.ID),
+Action:    "room_type.booking_mode_changed",
+Summary:   fmt.Sprintf("Changed \"%s\" booking mode from %s to %s", rt.Name, oldMode, form.BookingMode),
+OldValues: map[string]any{"booking_mode": oldMode}, NewValues: map[string]any{"booking_mode": form.BookingMode},
+})
+if wantsJSON(r) {
+return web.JSON(map[string]any{"room_type": rt})
+}
+inertia.Flash(r, "success", "Room booking mode updated.")
+return web.Redirect("/hotels/" + strconv.FormatInt(hotel.ID, 10))
 }
 
-func wantsJSON(r *web.Request) bool {
-	return r.WantsJSON() && r.Header.Get("X-Inertia") == ""
-}
+func wantsJSON(r *web.Request) bool { return r.WantsJSON() && r.Header.Get("X-Inertia") == "" }

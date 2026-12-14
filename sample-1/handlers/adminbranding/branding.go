@@ -1,21 +1,17 @@
 package adminbranding
 
 import (
-	"regexp"
-	"strings"
+	"errors"
 
-	"go.laravel.com/db"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/audit"
 	"app/models"
+	"app/services"
 )
-
-var hexColorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 type UpdateBrandingForm struct {
 	BrandName    string `json:"brand_name"`
@@ -33,16 +29,15 @@ func (f *UpdateBrandingForm) Rules() validation.Rules {
 	)
 }
 
-// PublicAPI returns the active branding config for the standalone B2B Agent Portal.
 func PublicAPI(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{
-		"branding": models.CurrentBranding(r),
+		"branding": services.From(r).Branding.Current(r),
 	})
 }
 
 func Show(r *web.Request) *web.Response {
 	return inertia.Render("Admin/Branding/Index", inertia.Props{
-		"branding": models.CurrentBranding(r),
+		"branding": services.From(r).Branding.Current(r),
 		"defaults": models.DefaultBranding(),
 	})
 }
@@ -53,41 +48,24 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	primary := strings.ToLower(strings.TrimSpace(form.PrimaryColor))
-	accent := strings.ToLower(strings.TrimSpace(form.AccentColor))
-	if !hexColorRe.MatchString(primary) {
-		return web.Invalid("primary_color", "Primary color must be a valid 6-digit hex code (e.g. #0f2544).")
-	}
-	if !hexColorRe.MatchString(accent) {
-		return web.Invalid("accent_color", "Accent color must be a valid 6-digit hex code (e.g. #1d70d8).")
-	}
-
-	name := strings.TrimSpace(form.BrandName)
-	tagline := strings.TrimSpace(form.Tagline)
-	if tagline == "" {
-		tagline = models.DefaultBrandTagline
-	}
-
-	before := models.CurrentBranding(r)
-	row, err := ensureSettingRow(r)
+	rowID, before, after, err := services.From(r).Branding.Update(r, services.UpdateBrandingInput{
+		BrandName:    form.BrandName,
+		Tagline:      form.Tagline,
+		PrimaryColor: form.PrimaryColor,
+		AccentColor:  form.AccentColor,
+		ActorID:      currentActorID(r),
+	})
 	if err != nil {
+		var ve services.ValidationError
+		if errors.As(err, &ve) {
+			return web.Invalid(ve.Field, ve.Message)
+		}
 		return web.Fail(err)
 	}
 
-	if err := model.Update(r, &row, db.Values{
-		"brand_name":    name,
-		"tagline":       tagline,
-		"primary_color": primary,
-		"accent_color":  accent,
-		"updated_by":    currentActorID(r),
-	}); err != nil {
-		return web.Fail(err)
-	}
-
-	after := models.CurrentBranding(r)
 	audit.Record(r, audit.Entry{
 		EntityType: "branding",
-		EntityID:   audit.Int64Ptr(row.ID),
+		EntityID:   audit.Int64Ptr(rowID),
 		Action:     "branding.updated",
 		Summary:    "Updated platform branding (" + after.BrandName + ", " + after.PrimaryColor + " / " + after.AccentColor + ")",
 		OldValues:  before,
@@ -102,27 +80,14 @@ func Update(r *web.Request) *web.Response {
 }
 
 func Reset(r *web.Request) *web.Response {
-	before := models.CurrentBranding(r)
-	row, err := ensureSettingRow(r)
+	rowID, before, after, err := services.From(r).Branding.Reset(r, currentActorID(r))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if err := model.Update(r, &row, db.Values{
-		"brand_name":    models.DefaultBrandName,
-		"tagline":       models.DefaultBrandTagline,
-		"logo_url":      nil,
-		"primary_color": models.DefaultPrimaryColor,
-		"accent_color":  models.DefaultAccentColor,
-		"updated_by":    currentActorID(r),
-	}); err != nil {
-		return web.Fail(err)
-	}
-
-	after := models.CurrentBranding(r)
 	audit.Record(r, audit.Entry{
 		EntityType: "branding",
-		EntityID:   audit.Int64Ptr(row.ID),
+		EntityID:   audit.Int64Ptr(rowID),
 		Action:     "branding.reset",
 		Summary:    "Reset platform branding back to TripFactory defaults",
 		OldValues:  before,
@@ -134,23 +99,6 @@ func Reset(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "success", "Branding reset to TripFactory defaults.")
 	return web.Redirect("/admin/branding")
-}
-
-func ensureSettingRow(r *web.Request) (models.BrandSetting, error) {
-	row, err := model.Query[models.BrandSetting]().OrderBy("id").First(r)
-	if err == nil {
-		return row, nil
-	}
-	row = models.BrandSetting{
-		BrandName:    models.DefaultBrandName,
-		Tagline:      models.DefaultBrandTagline,
-		PrimaryColor: models.DefaultPrimaryColor,
-		AccentColor:  models.DefaultAccentColor,
-	}
-	if err := model.Create(r, &row); err != nil {
-		return models.BrandSetting{}, err
-	}
-	return row, nil
 }
 
 func currentActorID(r *web.Request) *int64 {
@@ -165,3 +113,4 @@ func currentActorID(r *web.Request) *int64 {
 func wantsJSON(r *web.Request) bool {
 	return r.WantsJSON() && r.Header.Get("X-Inertia") == ""
 }
+

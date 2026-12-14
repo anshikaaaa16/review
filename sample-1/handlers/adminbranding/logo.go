@@ -1,16 +1,14 @@
 package adminbranding
 
 import (
-	"go.laravel.com/db"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/audit"
-	"app/models"
+	"app/services"
 )
 
 type UploadLogoForm struct {
@@ -35,22 +33,14 @@ func UploadLogo(r *web.Request) *web.Response {
 	}
 	url := "/storage/" + path
 
-	before := models.CurrentBranding(r)
-	row, err := ensureSettingRow(r)
+	rowID, before, after, err := services.From(r).Branding.SetLogo(r, &url, currentActorID(r))
 	if err != nil {
-		return web.Fail(err)
-	}
-
-	if err := model.Update(r, &row, db.Values{
-		"logo_url":   url,
-		"updated_by": currentActorID(r),
-	}); err != nil {
 		return web.Fail(err)
 	}
 
 	audit.Record(r, audit.Entry{
 		EntityType: "branding",
-		EntityID:   audit.Int64Ptr(row.ID),
+		EntityID:   audit.Int64Ptr(rowID),
 		Action:     "branding.logo_uploaded",
 		Summary:    "Uploaded new platform brand logo",
 		OldValues:  map[string]any{"logo_url": before.LogoURL},
@@ -58,29 +48,21 @@ func UploadLogo(r *web.Request) *web.Response {
 	})
 
 	if wantsJSON(r) {
-		return web.JSON(map[string]any{"branding": models.CurrentBranding(r)})
+		return web.JSON(map[string]any{"branding": after})
 	}
 	inertia.Flash(r, "success", "Brand logo updated.")
 	return web.Redirect("/admin/branding")
 }
 
 func RemoveLogo(r *web.Request) *web.Response {
-	before := models.CurrentBranding(r)
-	row, err := ensureSettingRow(r)
+	rowID, before, after, err := services.From(r).Branding.SetLogo(r, nil, currentActorID(r))
 	if err != nil {
-		return web.Fail(err)
-	}
-
-	if err := model.Update(r, &row, db.Values{
-		"logo_url":   nil,
-		"updated_by": currentActorID(r),
-	}); err != nil {
 		return web.Fail(err)
 	}
 
 	audit.Record(r, audit.Entry{
 		EntityType: "branding",
-		EntityID:   audit.Int64Ptr(row.ID),
+		EntityID:   audit.Int64Ptr(rowID),
 		Action:     "branding.logo_removed",
 		Summary:    "Removed custom brand logo (reverted to default icon)",
 		OldValues:  map[string]any{"logo_url": before.LogoURL},
@@ -88,8 +70,9 @@ func RemoveLogo(r *web.Request) *web.Response {
 	})
 
 	if wantsJSON(r) {
-		return web.JSON(map[string]any{"branding": models.CurrentBranding(r)})
+		return web.JSON(map[string]any{"branding": after})
 	}
 	inertia.Flash(r, "success", "Custom logo removed.")
 	return web.Redirect("/admin/branding")
 }
+

@@ -11,12 +11,9 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
-	"app/jobs"
-	"app/listeners"
 	"app/middleware"
 	"app/models"
 	"app/rbac"
@@ -28,10 +25,9 @@ import (
 func Options() laravel.Options {
 	return laravel.Options{
 		Routes: laravel.Routes{
-			Web:      routes.Web,
-			API:      routes.API,
-			Channels: routes.Channels,
-			Health:   "/up",
+			Web:    routes.Web,
+			API:    routes.API,
+			Health: "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Global.Prepend(middleware.CORS{})
@@ -48,11 +44,6 @@ func Options() laravel.Options {
 		Migrations: migrations.All,
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
-
-		Commands:  commands.All,
-		Schedule:  commands.Schedule,
-		Listeners: listeners.All,
-		Jobs:      jobs.All,
 
 		Services: laravel.BuildServices(services.New),
 	}
@@ -74,3 +65,4 @@ func share(r *web.Request) (inertia.Props, error) {
 		}),
 	}, nil
 }
+
