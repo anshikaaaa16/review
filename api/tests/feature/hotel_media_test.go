@@ -16,9 +16,9 @@ func TestHotelMediaUploadValidationAndRBAC(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk("public"))
 	client.Seed("rbac")
 
-	admin := createUserWithRole(t, client, models.RoleAdmin)
-	hotelierA := createUserWithRole(t, client, models.RoleHotelier)
-	hotelierB := createUserWithRole(t, client, models.RoleHotelier)
+	admin := createUserWithRole(t, client, "admin")
+	hotelierA := createUserWithRole(t, client, "hotelier")
+	hotelierB := createUserWithRole(t, client, "hotelier")
 
 	hotel := client.ActingAs(&hotelierA).PostJSON("/hotels", map[string]any{
 		"name":    "Media Test Resort",
@@ -82,4 +82,3 @@ func TestHotelMediaUploadValidationAndRBAC(t *testing.T) {
 	client.ActingAs(&hotelierB).DeleteJSON(featuredURL).AssertNotFound()
 	client.ActingAs(&hotelierA).DeleteJSON(featuredURL).AssertNoContent()
 }
-

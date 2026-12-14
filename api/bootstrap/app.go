@@ -65,4 +65,3 @@ func share(r *web.Request) (inertia.Props, error) {
 		}),
 	}, nil
 }
-

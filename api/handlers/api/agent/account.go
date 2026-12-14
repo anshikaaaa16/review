@@ -91,4 +91,3 @@ func UpdatePassword(r *web.Request) *web.Response {
 	})
 	return web.JSON(map[string]any{"message": "Password updated successfully."})
 }
-

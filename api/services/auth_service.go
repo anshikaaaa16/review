@@ -89,13 +89,14 @@ func (s *AuthService) LoginAgent(ctx context.Context, email, password, deviceNam
 	if user == nil || !hash.Check(password, user.Password) {
 		return nil, "", &ValidationError{Field: "email", Message: "Invalid email or password."}
 	}
-	isAgent, err := rbac.HasRole(ctx, user, models.RoleAgent)
+	isAgentPortal, err := rbac.HasPortalAccess(ctx, user, "agent")
 	if err != nil {
 		return nil, "", err
 	}
-	if !isAgent {
+	if !isAgentPortal {
 		return nil, "Only approved Travel Agent accounts can access the B2B Booking Portal API.", ErrForbidden
 	}
+	roleName, _ := rbac.UserRole(ctx, user)
 	profile, err := s.agents.FindByUserID(ctx, user.ID)
 	if err != nil {
 		return nil, "", err
@@ -107,10 +108,14 @@ func (s *AuthService) LoginAgent(ctx context.Context, email, password, deviceNam
 	if err != nil {
 		return nil, "", err
 	}
-	return &AgentLoginResult{Token: token, Role: models.RoleAgent, User: *user, Agency: profile}, "", nil
+	return &AgentLoginResult{Token: token, Role: roleName, User: *user, Agency: profile}, "", nil
 }
 
 func (s *AuthService) AgentMe(ctx context.Context, user *models.User) (map[string]any, error) {
+	roleName, err := rbac.UserRole(ctx, user)
+	if err != nil {
+		return nil, err
+	}
 	profile, err := s.agents.FindByUserID(ctx, user.ID)
 	if err != nil {
 		return nil, err
@@ -120,7 +125,7 @@ func (s *AuthService) AgentMe(ctx context.Context, user *models.User) (map[strin
 		return nil, err
 	}
 	return map[string]any{
-		"user": user, "role": models.RoleAgent, "agency": profile, "stats": stats,
+		"user": user, "role": roleName, "agency": profile, "stats": stats,
 	}, nil
 }
 

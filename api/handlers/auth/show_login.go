@@ -10,15 +10,14 @@ import (
 
 func ShowLogin(r *web.Request) *web.Response {
 	if user := models.CurrentUser(r); user != nil {
-		role, err := rbac.UserRole(r, user)
+		portal, err := rbac.PortalAccess(r, user)
 		if err != nil {
 			return web.Fail(err)
 		}
-
-		switch role {
-		case models.RoleAdmin:
+		switch portal {
+		case "admin":
 			return web.Redirect("/admin/dashboard")
-		case models.RoleHotelier:
+		case "hotelier":
 			return web.Redirect("/hotelier/dashboard")
 		}
 	}

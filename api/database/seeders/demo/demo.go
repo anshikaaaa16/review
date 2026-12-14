@@ -50,7 +50,7 @@ type demoRoomSpec struct {
 }
 
 func Seed(ctx context.Context) error {
-	hotelierRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", models.RoleHotelier)
+	hotelierRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", "hotelier")
 	if err != nil {
 		return fmt.Errorf("finding hotelier role: %w", err)
 	}
@@ -84,7 +84,7 @@ func Seed(ctx context.Context) error {
 }
 
 func seedDemoAgentsAndBookings(ctx context.Context, pwd string) error {
-	agentRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", models.RoleAgent)
+	agentRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", "agent")
 	if err != nil {
 		return fmt.Errorf("finding agent role: %w", err)
 	}

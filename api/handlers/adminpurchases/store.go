@@ -91,4 +91,3 @@ func Store(r *web.Request) *web.Response {
 	inertia.Flash(r, "success", flashMsg)
 	return web.Redirect("/admin/purchases")
 }
-

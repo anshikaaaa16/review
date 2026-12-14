@@ -8,10 +8,10 @@ import (
 
 func createHotelTaxonomiesTables(ctx context.Context) error {
 	masters := []struct {
-		table   string
-		pivot   string
-		fkCol   string
-		refCol  string
+		table  string
+		pivot  string
+		fkCol  string
+		refCol string
 	}{
 		{"hotel_types", "hotel_hotel_types", "hotel_type_id", "hotel_types"},
 		{"traveller_types", "hotel_traveller_types", "traveller_type_id", "traveller_types"},

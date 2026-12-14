@@ -9,8 +9,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
-	"go.laravel.com/model"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"app/models"
 	"app/rbac"
@@ -19,7 +19,7 @@ import (
 
 func seedAgent(t *testing.T, client *laraveltest.Client, email, agency string) {
 	t.Helper()
-	roleID, err := rbac.RoleIDByName(client.Context(), models.RoleAgent)
+	roleID, err := rbac.RoleIDByName(client.Context(), "agent")
 	if err != nil {
 		t.Fatalf("finding agent role: %v", err)
 	}
@@ -57,10 +57,10 @@ func TestAgentAPIFullB2BFlow(t *testing.T) {
 	loginBody := client.PostJSON("/api/v1/auth/login", map[string]any{"email": "agent@example.com", "password": "password"}).
 		AssertOK().
 		JSON[struct {
-			Token string `json:"token"`
-			Role  string `json:"role"`
-		}]()
-	if loginBody.Token == "" || loginBody.Role != models.RoleAgent {
+		Token string `json:"token"`
+		Role  string `json:"role"`
+	}]()
+	if loginBody.Token == "" || loginBody.Role != "agent" {
 		t.Fatalf("unexpected login response: %+v", loginBody)
 	}
 	agentClient := client.WithToken(loginBody.Token)
@@ -79,7 +79,9 @@ func TestAgentAPIFullB2BFlow(t *testing.T) {
 	}
 
 	searchBody := searchRes.JSON[struct {
-		Hotels []struct{ ID int64 `json:"id"` } `json:"hotels"`
+		Hotels []struct {
+			ID int64 `json:"id"`
+		} `json:"hotels"`
 	}]()
 	if len(searchBody.Hotels) == 0 {
 		t.Fatalf("expected seeded hotels in search response")
@@ -118,7 +120,9 @@ func TestAgentAPIFullB2BFlow(t *testing.T) {
 		"rooms_count": 2, "guests_count": 2,
 		"guest_name": "Vikram Singh", "guest_email": "vikram@client.com", "guest_phone": "+91 98111 00001",
 	}).AssertStatus(http.StatusCreated).JSON[struct {
-		Booking struct{ ID int64 `json:"id"` } `json:"booking"`
+		Booking struct {
+			ID int64 `json:"id"`
+		} `json:"booking"`
 	}]()
 
 	// Overbooking beyond remaining allotment fails with 422.
@@ -131,7 +135,9 @@ func TestAgentAPIFullB2BFlow(t *testing.T) {
 	// Cross-agent booking isolation returns 404.
 	seedAgent(t, client, "other-agent@example.com", "Other Agency")
 	otherTok := client.PostJSON("/api/v1/auth/login", map[string]any{"email": "other-agent@example.com", "password": "password"}).
-		AssertOK().JSON[struct{ Token string `json:"token"` }]()
+		AssertOK().JSON[struct {
+		Token string `json:"token"`
+	}]()
 	otherClient := client.WithToken(otherTok.Token)
 	otherClient.GetJSON(fmt.Sprintf("/api/v1/bookings/%d", bookBody.Booking.ID)).AssertStatus(http.StatusNotFound)
 	otherClient.PostJSON(fmt.Sprintf("/api/v1/bookings/%d/cancel", bookBody.Booking.ID), map[string]any{}).AssertStatus(http.StatusNotFound)

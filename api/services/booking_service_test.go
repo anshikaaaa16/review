@@ -20,7 +20,9 @@ func (fakeTx) WithinTx(ctx context.Context, fn func(context.Context) error) erro
 
 type fakeAgents struct{ profile *models.AgentProfile }
 
-func (f fakeAgents) FindByUserID(context.Context, int64) (*models.AgentProfile, error) { return f.profile, nil }
+func (f fakeAgents) FindByUserID(context.Context, int64) (*models.AgentProfile, error) {
+	return f.profile, nil
+}
 
 type fakeSupply struct {
 	hotel     *models.Hotel
@@ -28,9 +30,15 @@ type fakeSupply struct {
 	purchased bool
 }
 
-func (f fakeSupply) FindActiveHotel(context.Context, int64) (*models.Hotel, error)            { return f.hotel, nil }
-func (f fakeSupply) FindActiveRoomType(context.Context, int64, int64) (*models.RoomType, error) { return f.rt, nil }
-func (f fakeSupply) HasActiveAllotmentPurchase(context.Context, int64) (bool, error)          { return f.purchased, nil }
+func (f fakeSupply) FindActiveHotel(context.Context, int64) (*models.Hotel, error) {
+	return f.hotel, nil
+}
+func (f fakeSupply) FindActiveRoomType(context.Context, int64, int64) (*models.RoomType, error) {
+	return f.rt, nil
+}
+func (f fakeSupply) HasActiveAllotmentPurchase(context.Context, int64) (bool, error) {
+	return f.purchased, nil
+}
 
 type fakeInv struct {
 	rows        map[string]*models.RoomInventory
@@ -64,8 +72,12 @@ func (f *fakeBookingRepo) Create(_ context.Context, b repositories.NewBookingRec
 	f.created = &b
 	return 77, nil
 }
-func (f *fakeBookingRepo) FindByIDForAgent(context.Context, int64, int64) (*models.Booking, error) { return f.owned, nil }
-func (f *fakeBookingRepo) LockByID(context.Context, int64) (*models.Booking, error)                { return f.owned, nil }
+func (f *fakeBookingRepo) FindByIDForAgent(context.Context, int64, int64) (*models.Booking, error) {
+	return f.owned, nil
+}
+func (f *fakeBookingRepo) LockByID(context.Context, int64) (*models.Booking, error) {
+	return f.owned, nil
+}
 func (f *fakeBookingRepo) FindNights(context.Context, int64) ([]models.BookingNight, error) {
 	return []models.BookingNight{{RoomTypeID: 2, RoomsCount: 1}}, nil
 }

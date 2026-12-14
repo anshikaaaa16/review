@@ -53,8 +53,8 @@ func Record(ctx context.Context, e Entry) {
 	)
 }
 
-func Int64Ptr(v int64) *int64   { return &v }
-func StrPtr(v string) *string   { return &v }
+func Int64Ptr(v int64) *int64 { return &v }
+func StrPtr(v string) *string { return &v }
 
 func marshalJSON(v any) *string {
 	if v == nil {

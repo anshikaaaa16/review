@@ -72,4 +72,3 @@ func CreateBooking(r *web.Request) *web.Response {
 		"booking": view,
 	}).WithStatus(http.StatusCreated)
 }
-

@@ -12,10 +12,10 @@ import (
 type HotelService struct {
 	tx     repositories.TxRunner
 	hotels repositories.HotelRepository
-	users  repositories.UsersAdminRepository
+	users  repositories.UserRepository
 }
 
-func NewHotelService(tx repositories.TxRunner, hotels repositories.HotelRepository, users repositories.UsersAdminRepository) *HotelService {
+func NewHotelService(tx repositories.TxRunner, hotels repositories.HotelRepository, users repositories.UserRepository) *HotelService {
 	return &HotelService{tx: tx, hotels: hotels, users: users}
 }
 
@@ -30,11 +30,13 @@ func (s *HotelService) FindHotel(ctx context.Context, id int64) (*models.Hotel, 
 	return h, nil
 }
 
-func (s *HotelService) ListHotels(ctx context.Context, user *models.User, role string, filterHotelierID *int64, includeUI bool) ([]models.Hotel, []models.User, map[string]map[string]any, error) {
-	isAdmin := models.IsAdminRole(role)
+func (s *HotelService) ListHotels(ctx context.Context, user *models.User, filterHotelierID *int64, includeUI bool) ([]models.Hotel, []models.User, map[string]map[string]any, error) {
+	isAdmin, err := rbac.HasPortalAccess(ctx, user, "admin")
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	var restricted bool
 	var allowedIDs []int64
-	var err error
 	if isAdmin {
 		restricted, allowedIDs, err = rbac.AdminHotelScope(ctx, user)
 		if err != nil {
@@ -50,7 +52,7 @@ func (s *HotelService) ListHotels(ctx context.Context, user *models.User, role s
 	}
 	hoteliers := []models.User{}
 	if isAdmin {
-		hRoleID, err := rbac.RoleIDByName(ctx, models.RoleHotelier)
+		hRoleID, err := rbac.RoleIDByName(ctx, "hotelier")
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -147,13 +149,18 @@ func (s *HotelService) LoadHotelDetails(ctx context.Context, hotel *models.Hotel
 	return profile, rts, invs, owner, err
 }
 
-func (s *HotelService) CreateHotel(ctx context.Context, actor *models.User, role string, hotelierIDInput *int64, h models.Hotel) (*models.Hotel, error) {
+func (s *HotelService) CreateHotel(ctx context.Context, actor *models.User, hotelierIDInput *int64, h models.Hotel) (*models.Hotel, error) {
+	isAdmin, err := rbac.HasPortalAccess(ctx, actor, "admin")
+	if err != nil {
+		return nil, err
+	}
+	portal, _ := rbac.PortalAccess(ctx, actor)
 	hotelierID := actor.ID
-	if models.IsAdminRole(role) {
+	if isAdmin {
 		if hotelierIDInput == nil {
 			return nil, &ValidationError{Field: "hotelier_id", Message: "The hotelier_id field is required when onboarding a hotel as admin."}
 		}
-		hRoleID, err := rbac.RoleIDByName(ctx, models.RoleHotelier)
+		hRoleID, err := rbac.RoleIDByName(ctx, "hotelier")
 		if err != nil {
 			return nil, err
 		}
@@ -178,11 +185,11 @@ func (s *HotelService) CreateHotel(ctx context.Context, actor *models.User, role
 	if err := s.hotels.CreateHotel(ctx, &h); err != nil {
 		return nil, err
 	}
-	if role == models.RoleAdmin {
+	if portal == "admin" {
 		if restricted, _, err := rbac.AdminHotelScope(ctx, actor); err == nil && restricted {
 			_ = rbac.AssignHotelToAdmin(ctx, actor.ID, h.ID)
 		}
-	} else if role == models.RoleHotelier {
+	} else if portal == "hotelier" {
 		if creatorID, ok, err := rbac.HotelierCreatorAdminID(ctx, actor.ID); err == nil && ok {
 			_ = rbac.AssignHotelToAdmin(ctx, creatorID, h.ID)
 		}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 
 import { AdminAccountModal, type AdminAccountRow } from '@/components/AdminAccountModal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -21,7 +21,7 @@ interface Props {
     allHotels?: HotelOption[];
 }
 
-export default function SuperAdminAdminsIndex({
+export default function SuperAdminUsersIndex({
     admins, allUsers, allRoles = [], allPermissions, everyPermission, defaultAdminPerms, roleDefaultPerms = {}, allHotels = [],
 }: Props) {
     const currentUserId = usePage<SharedProps>().props.auth?.user?.id ?? null;
@@ -41,6 +41,10 @@ export default function SuperAdminAdminsIndex({
     const directoryUsers = allUsers && allUsers.length > 0 ? allUsers : admins;
     const filterPermissions = everyPermission && everyPermission.length > 0 ? everyPermission : allPermissions;
     const hotelById = useMemo(() => new Map(allHotels.map((h) => [h.id, h])), [allHotels]);
+    const superAdminCount = useMemo(
+        () => directoryUsers.filter((u) => Boolean(u.is_superadmin || u.role === 'superadmin')).length,
+        [directoryUsers],
+    );
 
     const visibleUsers = useMemo(() => {
         const base = filters.showAllUsers ? directoryUsers : admins;
@@ -61,15 +65,23 @@ export default function SuperAdminAdminsIndex({
             <Head title="Users - TripFactory" />
             <AppLayout
                 title="Users"
-                subtitle="Manage all users, roles, and permissions dynamically from PostgreSQL."
+                subtitle="DB-driven RBAC directory: manage all users, roles, upgrades/downgrades, and permissions."
                 actions={
-                    <button
-                        type="button"
-                        onClick={() => { setEditing(null); setModalOpen(true); }}
-                        className="cursor-pointer rounded-xl bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] px-4 py-2.5 text-sm font-bold text-white shadow-sm"
-                    >
-                        + Add User
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                            href="/admin/roles"
+                            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-[#0f2544] shadow-xs hover:bg-slate-50"
+                        >
+                            Manage Roles &rarr;
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={() => { setEditing(null); setModalOpen(true); }}
+                            className="cursor-pointer rounded-xl bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] px-4 py-2.5 text-sm font-bold text-white shadow-sm"
+                        >
+                            + Add User
+                        </button>
+                    </div>
                 }
             >
                 <UsersFilterBar
@@ -96,6 +108,7 @@ export default function SuperAdminAdminsIndex({
                                 key={adm.id}
                                 account={adm}
                                 currentUserId={currentUserId}
+                                superAdminCount={superAdminCount}
                                 hotelById={hotelById}
                                 onViewPermissions={(acc) => setViewingPerms(acc)}
                                 onEdit={(acc) => { setEditing(acc); setModalOpen(true); }}
@@ -116,6 +129,7 @@ export default function SuperAdminAdminsIndex({
                 {modalOpen && (
                     <AdminAccountModal
                         editing={editing}
+                        currentUserId={currentUserId}
                         allRoles={allRoles}
                         allPermissions={allPermissions}
                         defaultPerms={defaultAdminPerms}
@@ -132,7 +146,7 @@ export default function SuperAdminAdminsIndex({
                     confirmLabel="Delete User"
                     onCancel={() => setDeleting(null)}
                     onConfirm={() => {
-                        if (deleting) router.delete(`/admin/admins/${deleting.id}`, { onFinish: () => setDeleting(null) });
+                        if (deleting) router.delete(`/admin/users/${deleting.id}`, { onFinish: () => setDeleting(null) });
                     }}
                 />
             </AppLayout>

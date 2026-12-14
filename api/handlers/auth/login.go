@@ -7,7 +7,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
-	"app/services"
+	"app/rbac"
 )
 
 type LoginForm struct {
@@ -28,19 +28,18 @@ func Login(r *web.Request) *web.Response {
 		_ = auth.Logout(r)
 		return web.Abort(http.StatusForbidden)
 	}
-	role, err := services.From(r).Auth.ResolveRoleName(r, *user.RoleID)
+	portal, err := rbac.PortalAccess(r, user)
 	if err != nil {
 		_ = auth.Logout(r)
 		return web.Fail(err)
 	}
-	switch role {
-	case models.RoleSuperAdmin, models.RoleAdmin:
+	switch portal {
+	case "admin":
 		return web.Redirect("/admin/dashboard")
-	case models.RoleHotelier:
+	case "hotelier":
 		return web.Redirect("/hotelier/dashboard")
 	default:
 		_ = auth.Logout(r)
 		return web.Abort(http.StatusForbidden)
 	}
 }
-

@@ -12,8 +12,8 @@ func TestInertiaFrontendPagesRenderWithRoleProps(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("rbac")
 
-	admin := createUserWithRole(t, client, models.RoleAdmin)
-	hotelier := createUserWithRole(t, client, models.RoleHotelier)
+	admin := createUserWithRole(t, client, "admin")
+	hotelier := createUserWithRole(t, client, "hotelier")
 
 	// Guest sees Login page and gets redirected to /login from protected browser routes.
 	client.Get("/login").AssertOK().AssertInertia("Auth/Login")
@@ -24,7 +24,7 @@ func TestInertiaFrontendPagesRenderWithRoleProps(t *testing.T) {
 	client.ActingAs(&admin).Get("/admin/dashboard").
 		AssertOK().
 		AssertInertia("Admin/Dashboard").
-		AssertProp("auth.role", models.RoleAdmin)
+		AssertProp("auth.role", "admin")
 
 	client.ActingAs(&admin).Get("/admin/hoteliers").
 		AssertOK().
@@ -38,7 +38,7 @@ func TestInertiaFrontendPagesRenderWithRoleProps(t *testing.T) {
 	client.ActingAs(&hotelier).Get("/hotelier/dashboard").
 		AssertOK().
 		AssertInertia("Hotelier/Dashboard").
-		AssertProp("auth.role", models.RoleHotelier)
+		AssertProp("auth.role", "hotelier")
 
 	client.ActingAs(&hotelier).Get("/hotelier/profile").
 		AssertOK().

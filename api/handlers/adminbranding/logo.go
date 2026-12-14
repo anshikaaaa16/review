@@ -75,4 +75,3 @@ func RemoveLogo(r *web.Request) *web.Response {
 	inertia.Flash(r, "success", "Custom logo removed.")
 	return web.Redirect("/admin/branding")
 }
-

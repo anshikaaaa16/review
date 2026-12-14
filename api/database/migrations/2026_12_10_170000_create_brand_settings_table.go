@@ -18,4 +18,3 @@ func createBrandSettingsTable(ctx context.Context) error {
 		table.Timestamps()
 	})
 }
-

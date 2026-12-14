@@ -12,6 +12,8 @@ export interface AdminAccountRow {
     name: string;
     email: string;
     role: string;
+    is_superadmin?: boolean;
+    portal_access?: string;
     permissions: string[];
     hotel_scope?: 'all' | 'assigned';
     assigned_hotel_ids?: number[];
@@ -19,6 +21,7 @@ export interface AdminAccountRow {
 
 interface Props {
     editing: AdminAccountRow | null;
+    currentUserId: number | null;
     allRoles: RoleItem[];
     allPermissions: PermissionItem[];
     defaultPerms: string[];
@@ -32,9 +35,10 @@ function formatRoleTitle(name: string): string {
 }
 
 export function AdminAccountModal({
-    editing, allRoles, allPermissions, defaultPerms, roleDefaultPerms, allHotels, onClose,
+    editing, currentUserId, allRoles, allPermissions, defaultPerms, roleDefaultPerms, allHotels, onClose,
 }: Props) {
     const isEdit = Boolean(editing);
+    const isSelf = Boolean(editing && currentUserId && editing.id === currentUserId);
     const initialRole = editing?.role || allRoles.find((r) => r.name === 'admin')?.name || allRoles[0]?.name || 'admin';
     const initialPerms = editing
         ? [...editing.permissions]
@@ -50,11 +54,15 @@ export function AdminAccountModal({
         assigned_hotel_ids: editing?.assigned_hotel_ids ? [...editing.assigned_hotel_ids] : ([] as number[]),
     });
 
-    function selectRole(roleName: string) {
+    const selectedRoleObj = allRoles.find((r) => r.name === form.data.role);
+    const selectedIsSuper = selectedRoleObj ? Boolean(selectedRoleObj.is_superadmin) : form.data.role === 'superadmin';
+    const selectedIsAdminPortal = selectedRoleObj ? selectedRoleObj.portal_access === 'admin' : form.data.role === 'admin';
+
+    function selectRole(role: RoleItem) {
         form.setData((prev) => ({
             ...prev,
-            role: roleName,
-            permissions: roleName === 'superadmin' ? [] : [...(roleDefaultPerms[roleName] ?? [])],
+            role: role.name,
+            permissions: role.is_superadmin ? [] : [...(roleDefaultPerms[role.name] ?? [])],
         }));
     }
 
@@ -66,14 +74,14 @@ export function AdminAccountModal({
                 email: d.email,
                 password: d.password.trim() ? d.password.trim() : null,
                 role: d.role,
-                permissions: d.role === 'superadmin' ? [] : d.permissions,
-                hotel_scope: d.role === 'admin' ? d.hotel_scope : 'all',
-                assigned_hotel_ids: d.role === 'admin' && d.hotel_scope === 'assigned' ? d.assigned_hotel_ids : [],
+                permissions: selectedIsSuper ? [] : d.permissions,
+                hotel_scope: selectedIsAdminPortal && !selectedIsSuper ? d.hotel_scope : 'all',
+                assigned_hotel_ids: selectedIsAdminPortal && !selectedIsSuper && d.hotel_scope === 'assigned' ? d.assigned_hotel_ids : [],
             }));
-            form.patch(`/admin/admins/${editing.id}`, { preserveScroll: true, onSuccess: onClose });
+            form.patch(`/admin/users/${editing.id}`, { preserveScroll: true, onSuccess: onClose });
             return;
         }
-        form.post('/admin/admins', { preserveScroll: true, onSuccess: onClose });
+        form.post('/admin/users', { preserveScroll: true, onSuccess: onClose });
     }
 
     if (typeof document === 'undefined') return null;
@@ -114,18 +122,20 @@ export function AdminAccountModal({
                     />
                 </div>
 
-                {editing?.role !== 'superadmin' && allRoles.length > 0 && (
+                {!isSelf && allRoles.length > 0 && (
                     <div className="mt-4 border-t border-slate-200 pt-4">
-                        <p className="mb-2 text-xs font-bold text-slate-600 uppercase">Role (loaded from DB)</p>
+                        <div className="mb-2 flex items-center justify-between">
+                            <p className="text-xs font-bold text-slate-600 uppercase">Role (loaded from DB — upgrade or downgrade anytime)</p>
+                        </div>
                         <div className="grid gap-2.5 sm:grid-cols-2">
                             {allRoles.map((role) => {
                                 const selected = form.data.role === role.name;
-                                const isSuper = role.name === 'superadmin';
+                                const isSuper = Boolean(role.is_superadmin);
                                 return (
                                     <button
                                         key={role.id}
                                         type="button"
-                                        onClick={() => selectRole(role.name)}
+                                        onClick={() => selectRole(role)}
                                         className={`cursor-pointer rounded-xl border p-3 text-left transition ${
                                             selected
                                                 ? isSuper
@@ -134,9 +144,16 @@ export function AdminAccountModal({
                                                 : 'border-slate-200 bg-white hover:bg-slate-50'
                                         }`}
                                     >
-                                        <p className={`text-xs font-extrabold ${isSuper ? 'text-amber-900' : 'text-[#0f2544]'}`}>
-                                            {formatRoleTitle(role.name)}
-                                        </p>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className={`text-xs font-extrabold ${isSuper ? 'text-amber-900' : 'text-[#0f2544]'}`}>
+                                                {formatRoleTitle(role.name)}
+                                            </p>
+                                            {role.portal_access && (
+                                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 uppercase">
+                                                    {role.portal_access}
+                                                </span>
+                                            )}
+                                        </div>
                                         {role.description && (
                                             <p className="mt-0.5 text-[11px] text-slate-500">{role.description}</p>
                                         )}
@@ -148,13 +165,13 @@ export function AdminAccountModal({
                     </div>
                 )}
 
-                {form.data.role === 'superadmin' ? (
+                {selectedIsSuper ? (
                     <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs font-medium text-amber-900">
-                        <strong>Full SuperAdmin Privileges:</strong> Automatically receives all permissions from the database and global access across all properties.
+                        <strong>Full SuperAdmin Privileges:</strong> Automatically receives all permissions from PostgreSQL and global access across all properties.
                     </div>
                 ) : (
                     <>
-                        {form.data.role === 'admin' && (
+                        {selectedIsAdminPortal && (
                             <div className="mt-5 border-t border-slate-200 pt-5">
                                 <HotelScopePicker
                                     scope={form.data.hotel_scope}

@@ -7,9 +7,19 @@ import (
 
 	"app/models"
 	"app/rbac"
+	"app/repositories"
 )
 
-func (s *AdminAgentService) ShowHotelSupplier(ctx context.Context, user *models.User, hotelID int64) (int64, *models.HotelSupplierDetail, error) {
+type HotelCurationService struct {
+	tx       repositories.TxRunner
+	curation repositories.HotelCurationRepository
+}
+
+func NewHotelCurationService(tx repositories.TxRunner, curation repositories.HotelCurationRepository) *HotelCurationService {
+	return &HotelCurationService{tx: tx, curation: curation}
+}
+
+func (s *HotelCurationService) ShowSupplier(ctx context.Context, user *models.User, hotelID int64) (int64, *models.HotelSupplierDetail, error) {
 	hotel, err := s.curation.FindHotelByID(ctx, hotelID)
 	if err != nil || hotel == nil {
 		if err == nil {
@@ -48,7 +58,7 @@ type UpdateCurationInput struct {
 	InternalNotes     *string
 }
 
-func (s *AdminAgentService) UpdateHotelCuration(ctx context.Context, user *models.User, hotelID int64, in UpdateCurationInput) (*models.Hotel, []int64, *models.HotelSupplierDetail, error) {
+func (s *HotelCurationService) UpdateCuration(ctx context.Context, user *models.User, hotelID int64, in UpdateCurationInput) (*models.Hotel, []int64, *models.HotelSupplierDetail, error) {
 	hotel, err := s.curation.FindHotelByID(ctx, hotelID)
 	if err != nil || hotel == nil {
 		if err == nil {

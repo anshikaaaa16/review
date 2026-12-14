@@ -9,6 +9,30 @@ import (
 	"app/models"
 )
 
+// RequirePortal enforces DB-driven portal access (`roles.portal_access`) via the RBAC cache.
+type RequirePortal struct {
+	Portals []string
+}
+
+func Portal(portals ...string) RequirePortal {
+	return RequirePortal{Portals: portals}
+}
+
+func (m RequirePortal) Handle(r *web.Request, next web.Next) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Fail(auth.ErrUnauthenticated)
+	}
+	allowed, err := HasPortalAccess(r, user, m.Portals...)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !allowed {
+		return web.Abort(http.StatusForbidden)
+	}
+	return next(r)
+}
+
 type RequireRole struct {
 	Roles []string
 }
@@ -22,7 +46,6 @@ func (m RequireRole) Handle(r *web.Request, next web.Next) *web.Response {
 	if user == nil {
 		return web.Fail(auth.ErrUnauthenticated)
 	}
-
 	allowed, err := HasRole(r, user, m.Roles...)
 	if err != nil {
 		return web.Fail(err)
@@ -30,7 +53,6 @@ func (m RequireRole) Handle(r *web.Request, next web.Next) *web.Response {
 	if !allowed {
 		return web.Abort(http.StatusForbidden)
 	}
-
 	return next(r)
 }
 
@@ -47,7 +69,6 @@ func (m RequirePermission) Handle(r *web.Request, next web.Next) *web.Response {
 	if user == nil {
 		return web.Fail(auth.ErrUnauthenticated)
 	}
-
 	allowed, err := HasAnyPermission(r, user, m.Permissions...)
 	if err != nil {
 		return web.Fail(err)
@@ -55,6 +76,5 @@ func (m RequirePermission) Handle(r *web.Request, next web.Next) *web.Response {
 	if !allowed {
 		return web.Abort(http.StatusForbidden)
 	}
-
 	return next(r)
 }

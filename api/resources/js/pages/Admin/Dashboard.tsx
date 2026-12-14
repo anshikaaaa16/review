@@ -144,14 +144,7 @@ export default function AdminDashboard({
                                 </div>
                             )}
                         </div>
-                        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
-                            <h2 className="text-sm font-bold text-[#0f2544]">Admin DB Permissions</h2>
-                            <div className="mt-3 flex flex-wrap gap-1.5">
-                                {permissions.map((perm) => (
-                                    <span key={perm} className="rounded-md bg-blue-50 px-2 py-0.5 font-mono text-xs font-medium text-[#1d70d8]">{perm}</span>
-                                ))}
-                            </div>
-                        </div>
+                       
                     </div>
                 </div>
 

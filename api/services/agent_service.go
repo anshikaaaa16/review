@@ -7,28 +7,9 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/numeric"
 
-	"app/models"
 	"app/rbac"
 	"app/repositories"
 )
-
-type AdminAgentService struct {
-	tx       repositories.TxRunner
-	agents   repositories.AdminAgentRepository
-	curation repositories.HotelCurationRepository
-}
-
-func NewAdminAgentService(tx repositories.TxRunner, agents repositories.AdminAgentRepository, curation repositories.HotelCurationRepository) *AdminAgentService {
-	return &AdminAgentService{tx: tx, agents: agents, curation: curation}
-}
-
-func (s *AdminAgentService) ListAgents(ctx context.Context) ([]repositories.AdminAgentRow, error) {
-	roleID, err := rbac.RoleIDByName(ctx, models.RoleAgent)
-	if err != nil {
-		return nil, err
-	}
-	return s.agents.ListAgents(ctx, roleID)
-}
 
 type CreateAgentInput struct {
 	Name, Email, Password, AgencyName string
@@ -36,7 +17,31 @@ type CreateAgentInput struct {
 	MarkupOverridePercent             *numeric.Decimal
 }
 
-func (s *AdminAgentService) CreateAgent(ctx context.Context, in CreateAgentInput) error {
+type UpdateAgentInput struct {
+	AgencyName            string
+	Phone, City, Country  *string
+	MarkupOverridePercent *numeric.Decimal
+	IsActive              bool
+}
+
+type AgentService struct {
+	tx     repositories.TxRunner
+	agents repositories.AdminAgentRepository
+}
+
+func NewAgentService(tx repositories.TxRunner, agents repositories.AdminAgentRepository) *AgentService {
+	return &AgentService{tx: tx, agents: agents}
+}
+
+func (s *AgentService) List(ctx context.Context) ([]repositories.AdminAgentRow, error) {
+	roleID, err := rbac.RoleIDByName(ctx, "agent")
+	if err != nil {
+		return nil, err
+	}
+	return s.agents.ListAgents(ctx, roleID)
+}
+
+func (s *AgentService) Create(ctx context.Context, in CreateAgentInput) error {
 	email := strings.TrimSpace(strings.ToLower(in.Email))
 	exists, err := s.agents.EmailExists(ctx, email)
 	if err != nil {
@@ -45,7 +50,7 @@ func (s *AdminAgentService) CreateAgent(ctx context.Context, in CreateAgentInput
 	if exists {
 		return &ValidationError{Field: "email", Message: "An account with this email already exists."}
 	}
-	roleID, err := rbac.RoleIDByName(ctx, models.RoleAgent)
+	roleID, err := rbac.RoleIDByName(ctx, "agent")
 	if err != nil {
 		return err
 	}
@@ -58,15 +63,8 @@ func (s *AdminAgentService) CreateAgent(ctx context.Context, in CreateAgentInput
 	})
 }
 
-type UpdateAgentInput struct {
-	AgencyName            string
-	Phone, City, Country  *string
-	MarkupOverridePercent *numeric.Decimal
-	IsActive              bool
-}
-
-func (s *AdminAgentService) UpdateAgent(ctx context.Context, agentID int64, in UpdateAgentInput) error {
-	roleID, err := rbac.RoleIDByName(ctx, models.RoleAgent)
+func (s *AgentService) Update(ctx context.Context, agentID int64, in UpdateAgentInput) error {
+	roleID, err := rbac.RoleIDByName(ctx, "agent")
 	if err != nil {
 		return err
 	}
@@ -80,8 +78,8 @@ func (s *AdminAgentService) UpdateAgent(ctx context.Context, agentID int64, in U
 	return s.agents.UpsertAgentProfile(ctx, u.ID, strings.TrimSpace(in.AgencyName), trimOptStr(in.Phone), trimOptStr(in.City), trimOptStr(in.Country), in.MarkupOverridePercent, in.IsActive)
 }
 
-func (s *AdminAgentService) DeleteAgent(ctx context.Context, agentID int64) error {
-	roleID, err := rbac.RoleIDByName(ctx, models.RoleAgent)
+func (s *AgentService) Delete(ctx context.Context, agentID int64) error {
+	roleID, err := rbac.RoleIDByName(ctx, "agent")
 	if err != nil {
 		return err
 	}
@@ -99,5 +97,9 @@ func (s *AdminAgentService) DeleteAgent(ctx context.Context, agentID int64) erro
 	if cnt > 0 {
 		return &ValidationError{Field: "agent", Message: "Cannot delete a travel agent with existing bookings. Suspend the account instead."}
 	}
-	return s.agents.DeleteUser(ctx, u)
+	if err := s.agents.DeleteUser(ctx, u); err != nil {
+		return err
+	}
+	rbac.InvalidateUser(u.ID)
+	return nil
 }

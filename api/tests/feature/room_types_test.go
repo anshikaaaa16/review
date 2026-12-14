@@ -12,9 +12,9 @@ func TestRoomTypesCRUDPricingAndAccessControl(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("rbac")
 
-	admin := createUserWithRole(t, client, models.RoleAdmin)
-	hotelierA := createUserWithRole(t, client, models.RoleHotelier)
-	hotelierB := createUserWithRole(t, client, models.RoleHotelier)
+	admin := createUserWithRole(t, client, "admin")
+	hotelierA := createUserWithRole(t, client, "hotelier")
+	hotelierB := createUserWithRole(t, client, "hotelier")
 
 	hotel := client.ActingAs(&hotelierA).PostJSON("/hotels", map[string]any{
 		"name":    "Azure Marina Hotel",
@@ -60,8 +60,8 @@ func TestRoomTypesCRUDPricingAndAccessControl(t *testing.T) {
 		AssertJSONPath("room_type.base_price", "4500.00").
 		AssertJSONPath("room_type.default_platform_allotment", 10).
 		JSON[struct {
-			RoomType models.RoomType `json:"room_type"`
-		}]().RoomType
+		RoomType models.RoomType `json:"room_type"`
+	}]().RoomType
 
 	rtPath := roomTypesPath + "/" + strconv.FormatInt(roomType.ID, 10)
 

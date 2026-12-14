@@ -17,37 +17,35 @@ var (
 	slugRe = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
-type AdminCoreService struct {
-	tx    repositories.TxRunner
-	users repositories.UsersAdminRepository
-	md    repositories.MasterDataRepository
+type TaxonomyService struct {
+	repo repositories.MasterDataRepository
 }
 
-func NewAdminCoreService(tx repositories.TxRunner, users repositories.UsersAdminRepository, md repositories.MasterDataRepository) *AdminCoreService {
-	return &AdminCoreService{tx: tx, users: users, md: md}
+func NewTaxonomyService(repo repositories.MasterDataRepository) *TaxonomyService {
+	return &TaxonomyService{repo: repo}
 }
 
-func (s *AdminCoreService) ListMasterData(ctx context.Context) (map[string]any, error) {
-	ht, err := s.md.ListTable(ctx, "hotel_types")
+func (s *TaxonomyService) ListAll(ctx context.Context) (map[string]any, error) {
+	ht, err := s.repo.ListTable(ctx, "hotel_types")
 	if err != nil {
 		return nil, err
 	}
-	tt, err := s.md.ListTable(ctx, "traveller_types")
+	tt, err := s.repo.ListTable(ctx, "traveller_types")
 	if err != nil {
 		return nil, err
 	}
-	am, err := s.md.ListTable(ctx, "amenities")
+	am, err := s.repo.ListTable(ctx, "amenities")
 	if err != nil {
 		return nil, err
 	}
-	bg, err := s.md.ListTable(ctx, "badges")
+	bg, err := s.repo.ListTable(ctx, "badges")
 	if err != nil {
 		return nil, err
 	}
 	return map[string]any{"hotelTypes": ht, "travellerTypes": tt, "amenities": am, "badges": bg}, nil
 }
 
-func (s *AdminCoreService) CreateTaxonomy(ctx context.Context, kind, name string, desc *string, active *bool) (*models.TaxonomyItem, error) {
+func (s *TaxonomyService) Create(ctx context.Context, kind, name string, desc *string, active *bool) (*models.TaxonomyItem, error) {
 	table, ok := kindToTable[kind]
 	if !ok {
 		return nil, ErrNotFound
@@ -56,7 +54,7 @@ func (s *AdminCoreService) CreateTaxonomy(ctx context.Context, kind, name string
 	if active != nil {
 		isActive = *active
 	}
-	item, dup, err := s.md.InsertInTable(ctx, table, strings.TrimSpace(name), slugify(name), desc, isActive)
+	item, dup, err := s.repo.InsertInTable(ctx, table, strings.TrimSpace(name), slugify(name), desc, isActive)
 	if err != nil {
 		return nil, err
 	}
@@ -66,12 +64,12 @@ func (s *AdminCoreService) CreateTaxonomy(ctx context.Context, kind, name string
 	return item, nil
 }
 
-func (s *AdminCoreService) UpdateTaxonomy(ctx context.Context, kind string, id int64, setName bool, name string, setDesc bool, desc *string, setActive bool, active bool) (*models.TaxonomyItem, error) {
+func (s *TaxonomyService) Update(ctx context.Context, kind string, id int64, setName bool, name string, setDesc bool, desc *string, setActive bool, active bool) (*models.TaxonomyItem, error) {
 	table, ok := kindToTable[kind]
 	if !ok {
 		return nil, ErrNotFound
 	}
-	existing, err := s.md.FindInTable(ctx, table, id)
+	existing, err := s.repo.FindInTable(ctx, table, id)
 	if err != nil || existing == nil {
 		if err == nil {
 			err = ErrNotFound
@@ -88,7 +86,7 @@ func (s *AdminCoreService) UpdateTaxonomy(ctx context.Context, kind string, id i
 	if setActive {
 		act = active
 	}
-	updated, dup, err := s.md.UpdateInTable(ctx, table, id, n, sl, d, act)
+	updated, dup, err := s.repo.UpdateInTable(ctx, table, id, n, sl, d, act)
 	if err != nil {
 		return nil, err
 	}
@@ -98,12 +96,12 @@ func (s *AdminCoreService) UpdateTaxonomy(ctx context.Context, kind string, id i
 	return updated, nil
 }
 
-func (s *AdminCoreService) DeleteTaxonomy(ctx context.Context, kind string, id int64) error {
+func (s *TaxonomyService) Delete(ctx context.Context, kind string, id int64) error {
 	table, ok := kindToTable[kind]
 	if !ok {
 		return ErrNotFound
 	}
-	deleted, err := s.md.DeleteInTable(ctx, table, id)
+	deleted, err := s.repo.DeleteInTable(ctx, table, id)
 	if err != nil {
 		return err
 	}

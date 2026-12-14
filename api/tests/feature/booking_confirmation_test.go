@@ -19,18 +19,24 @@ func TestTripFactoryMediatedConfirmationsAndHCNRelay(t *testing.T) {
 	client.Seed("rbac", "taxonomies", "database")
 
 	tok := client.PostJSON("/api/v1/auth/login", map[string]any{"email": "agent@example.com", "password": "password"}).
-		AssertOK().JSON[struct{ Token string `json:"token"` }]()
+		AssertOK().JSON[struct {
+		Token string `json:"token"`
+	}]()
 	agent := client.WithToken(tok.Token)
 
 	ci := time.Now().UTC().AddDate(0, 0, 6).Format("2006-01-02")
 	co := time.Now().UTC().AddDate(0, 0, 8).Format("2006-01-02")
 
 	search := agent.GetJSON(fmt.Sprintf("/api/v1/hotels?check_in=%s&check_out=%s", ci, co)).AssertOK().JSON[struct {
-		Hotels []struct{ ID int64 `json:"id"` } `json:"hotels"`
+		Hotels []struct {
+			ID int64 `json:"id"`
+		} `json:"hotels"`
 	}]()
 	hotelID := search.Hotels[0].ID
 	detail := agent.GetJSON(fmt.Sprintf("/api/v1/hotels/%d?check_in=%s&check_out=%s", hotelID, ci, co)).AssertOK().JSON[struct {
-		RoomQuotes []struct{ RoomTypeID int64 `json:"room_type_id"` } `json:"room_quotes"`
+		RoomQuotes []struct {
+			RoomTypeID int64 `json:"room_type_id"`
+		} `json:"room_quotes"`
 	}]()
 	rtID := detail.RoomQuotes[0].RoomTypeID
 

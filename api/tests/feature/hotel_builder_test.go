@@ -15,8 +15,8 @@ func TestAdminMasterDataCRUDAndRBAC(t *testing.T) {
 	client.Seed("rbac")
 	client.Seed("taxonomies")
 
-	admin := createUserWithRole(t, client, models.RoleAdmin)
-	hotelier := createUserWithRole(t, client, models.RoleHotelier)
+	admin := createUserWithRole(t, client, "admin")
+	hotelier := createUserWithRole(t, client, "hotelier")
 
 	// Hotelier cannot access or modify master data (403).
 	client.ActingAs(&hotelier).GetJSON("/admin/master-data").AssertForbidden()
@@ -29,8 +29,8 @@ func TestAdminMasterDataCRUDAndRBAC(t *testing.T) {
 	}).AssertCreated().
 		AssertJSONPath("item.slug", "rooftop-infinity-pool").
 		JSON[struct {
-			Item models.TaxonomyItem `json:"item"`
-		}]().Item
+		Item models.TaxonomyItem `json:"item"`
+	}]().Item
 
 	// Duplicate name fails validation (422).
 	client.ActingAs(&admin).PostJSON("/admin/master-data/amenities", map[string]any{
@@ -49,9 +49,9 @@ func TestHotelBuilderRoleSplitVisibilityAndDuplicateTaxonomies(t *testing.T) {
 	client.Seed("rbac")
 	client.Seed("taxonomies")
 
-	admin := createUserWithRole(t, client, models.RoleAdmin)
-	hotelierA := createUserWithRole(t, client, models.RoleHotelier)
-	hotelierB := createUserWithRole(t, client, models.RoleHotelier)
+	admin := createUserWithRole(t, client, "admin")
+	hotelierA := createUserWithRole(t, client, "hotelier")
+	hotelierB := createUserWithRole(t, client, "hotelier")
 
 	hotel := client.ActingAs(&hotelierA).PostJSON("/hotels", map[string]any{
 		"name":    "Grand Horizon",
@@ -83,19 +83,19 @@ func TestHotelBuilderRoleSplitVisibilityAndDuplicateTaxonomies(t *testing.T) {
 
 	// Hotelier A updates full profile + taxonomies (including duplicate IDs, which must deduplicate cleanly).
 	client.ActingAs(&hotelierA).PatchJSON(hotelPath, map[string]any{
-		"destination":          "North Goa",
-		"locality":             "Calangute",
-		"latitude":             "15.5439000",
-		"longitude":            "73.7553000",
-		"distance_airport":     "38 km",
-		"check_in_time":        "14:00",
-		"check_out_time":       "11:00",
-		"min_booking_days":     2,
-		"booking_cutoff_days":  1,
-		"website":              "https://grandhorizon.example.com",
-		"hotel_type_ids":       []int64{hotelTypeID, hotelTypeID},
-		"amenity_ids":          []int64{amenityID, amenityID},
-		"nearby_places":        []map[string]any{{"name": "Baga Beach", "distance_text": "1.2 km"}},
+		"destination":         "North Goa",
+		"locality":            "Calangute",
+		"latitude":            "15.5439000",
+		"longitude":           "73.7553000",
+		"distance_airport":    "38 km",
+		"check_in_time":       "14:00",
+		"check_out_time":      "11:00",
+		"min_booking_days":    2,
+		"booking_cutoff_days": 1,
+		"website":             "https://grandhorizon.example.com",
+		"hotel_type_ids":      []int64{hotelTypeID, hotelTypeID},
+		"amenity_ids":         []int64{amenityID, amenityID},
+		"nearby_places":       []map[string]any{{"name": "Baga Beach", "distance_text": "1.2 km"}},
 	}).AssertOK().
 		AssertJSONPath("hotel.destination", "North Goa").
 		AssertJSONPath("hotel.min_booking_days", 2).

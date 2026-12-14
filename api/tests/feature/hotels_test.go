@@ -13,9 +13,9 @@ func TestHotelsOnboardingCRUDAndOwnership(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("rbac")
 
-	admin := createUserWithRole(t, client, models.RoleAdmin)
-	hotelierA := createUserWithRole(t, client, models.RoleHotelier)
-	hotelierB := createUserWithRole(t, client, models.RoleHotelier)
+	admin := createUserWithRole(t, client, "admin")
+	hotelierA := createUserWithRole(t, client, "hotelier")
+	hotelierB := createUserWithRole(t, client, "hotelier")
 
 	// Guest is rejected.
 	client.GetJSON("/hotels").AssertStatus(http.StatusUnauthorized)

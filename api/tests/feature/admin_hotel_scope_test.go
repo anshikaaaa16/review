@@ -29,21 +29,25 @@ func TestScopedAdminOnlySeesAssignedHotelsBuyoutsAndSales(t *testing.T) {
 	_, _ = db.Exec(ctx, "UPDATE room_types SET booking_mode = 'instant' WHERE id IN (?, ?)", rtA.ID, rtB.ID)
 
 	perms := []string{
-		models.PermissionHotelierView, models.PermissionHotelierCreate, models.PermissionHotelierUpdate, models.PermissionHotelierDelete,
-		models.PermissionHotelView, models.PermissionHotelCreate, models.PermissionHotelDelete,
-		models.PermissionBookingView, models.PermissionBookingApprove, models.PermissionBookingCancel,
-		models.PermissionAuditView,
+		"hotelier.view", "hotelier.create", "hotelier.update", "hotelier.delete",
+		"hotel.view", "hotel.create", "hotel.delete",
+		"booking.view", "booking.approve", "booking.cancel",
+		"audit.view",
 	}
 
 	resA := client.ActingAs(&superAdmin).PostJSON("/admin/admins", map[string]any{
 		"name": "Goa Admin", "email": "admin-goa@example.com", "password": "password123",
 		"permissions": perms, "hotel_scope": "assigned", "assigned_hotel_ids": []int64{hotelA.ID},
-	}).AssertCreated().JSON[struct{ ID int64 `json:"id"` }]()
+	}).AssertCreated().JSON[struct {
+		ID int64 `json:"id"`
+	}]()
 
 	resB := client.ActingAs(&superAdmin).PostJSON("/admin/admins", map[string]any{
 		"name": "Jaipur Admin", "email": "admin-jaipur@example.com", "password": "password123",
 		"permissions": perms, "hotel_scope": "assigned", "assigned_hotel_ids": []int64{hotelB.ID},
-	}).AssertCreated().JSON[struct{ ID int64 `json:"id"` }]()
+	}).AssertCreated().JSON[struct {
+		ID int64 `json:"id"`
+	}]()
 
 	adminA, _ := model.Find[models.User](ctx, resA.ID)
 	adminB, _ := model.Find[models.User](ctx, resB.ID)
@@ -77,7 +81,9 @@ func TestScopedAdminOnlySeesAssignedHotelsBuyoutsAndSales(t *testing.T) {
 	// Travel Agent books 1 room on Hotel A and 1 room on Hotel B
 	token := client.PostJSON("/api/v1/auth/login", map[string]any{
 		"email": "agent@example.com", "password": "password",
-	}).AssertOK().JSON[struct{ Token string `json:"token"` }]().Token
+	}).AssertOK().JSON[struct {
+		Token string `json:"token"`
+	}]().Token
 
 	client.WithHeader("Authorization", "Bearer "+token).PostJSON("/api/v1/bookings", map[string]any{
 		"hotel_id": hotelA.ID, "room_type_id": rtA.ID, "check_in": start.String(), "check_out": start.AddDays(1).String(),
@@ -90,7 +96,9 @@ func TestScopedAdminOnlySeesAssignedHotelsBuyoutsAndSales(t *testing.T) {
 	}).AssertCreated()
 
 	// Hotel isolation
-	hotelsA := client.ActingAs(&adminA).GetJSON("/hotels").AssertOK().JSON[struct{ Hotels []models.Hotel `json:"hotels"` }]().Hotels
+	hotelsA := client.ActingAs(&adminA).GetJSON("/hotels").AssertOK().JSON[struct {
+		Hotels []models.Hotel `json:"hotels"`
+	}]().Hotels
 	if len(hotelsA) != 1 || hotelsA[0].ID != hotelA.ID {
 		t.Fatalf("Admin A should see ONLY Hotel A, got %d", len(hotelsA))
 	}
@@ -98,7 +106,11 @@ func TestScopedAdminOnlySeesAssignedHotelsBuyoutsAndSales(t *testing.T) {
 	client.ActingAs(&adminA).GetJSON("/admin/hotels/" + strconv.FormatInt(hotelB.ID, 10) + "/supplier").AssertNotFound()
 
 	// Buyout isolation
-	poA := client.ActingAs(&adminA).GetJSON("/admin/purchases").AssertOK().JSON[struct{ Purchases []struct{ HotelID int64 `json:"hotel_id"` } `json:"purchases"` }]().Purchases
+	poA := client.ActingAs(&adminA).GetJSON("/admin/purchases").AssertOK().JSON[struct {
+		Purchases []struct {
+			HotelID int64 `json:"hotel_id"`
+		} `json:"purchases"`
+	}]().Purchases
 	for _, p := range poA {
 		if p.HotelID != hotelA.ID {
 			t.Fatalf("Admin A leaked buyout from hotel %d", p.HotelID)
@@ -106,7 +118,11 @@ func TestScopedAdminOnlySeesAssignedHotelsBuyoutsAndSales(t *testing.T) {
 	}
 
 	// Sales isolation: Admin A only Hotel A, Admin B only Hotel B, SuperAdmin sees BOTH
-	salesA := client.ActingAs(&adminA).GetJSON("/admin/bookings").AssertOK().JSON[struct{ Bookings []struct{ HotelName string `json:"hotel_name"` } `json:"bookings"` }]().Bookings
+	salesA := client.ActingAs(&adminA).GetJSON("/admin/bookings").AssertOK().JSON[struct {
+		Bookings []struct {
+			HotelName string `json:"hotel_name"`
+		} `json:"bookings"`
+	}]().Bookings
 	if len(salesA) == 0 {
 		t.Fatalf("Admin A missing Hotel A sales")
 	}
@@ -115,7 +131,11 @@ func TestScopedAdminOnlySeesAssignedHotelsBuyoutsAndSales(t *testing.T) {
 			t.Fatalf("Admin A leaked sale from %q", b.HotelName)
 		}
 	}
-	salesB := client.ActingAs(&adminB).GetJSON("/admin/bookings").AssertOK().JSON[struct{ Bookings []struct{ HotelName string `json:"hotel_name"` } `json:"bookings"` }]().Bookings
+	salesB := client.ActingAs(&adminB).GetJSON("/admin/bookings").AssertOK().JSON[struct {
+		Bookings []struct {
+			HotelName string `json:"hotel_name"`
+		} `json:"bookings"`
+	}]().Bookings
 	if len(salesB) == 0 {
 		t.Fatalf("Admin B missing Hotel B sales")
 	}
@@ -124,7 +144,11 @@ func TestScopedAdminOnlySeesAssignedHotelsBuyoutsAndSales(t *testing.T) {
 			t.Fatalf("Admin B leaked sale from %q", b.HotelName)
 		}
 	}
-	salesSuper := client.ActingAs(&superAdmin).GetJSON("/admin/bookings").AssertOK().JSON[struct{ Bookings []struct{ HotelName string `json:"hotel_name"` } `json:"bookings"` }]().Bookings
+	salesSuper := client.ActingAs(&superAdmin).GetJSON("/admin/bookings").AssertOK().JSON[struct {
+		Bookings []struct {
+			HotelName string `json:"hotel_name"`
+		} `json:"bookings"`
+	}]().Bookings
 	if len(salesSuper) < len(salesA)+len(salesB) {
 		t.Fatalf("SuperAdmin should see overall sales (%d < %d+%d)", len(salesSuper), len(salesA), len(salesB))
 	}
@@ -132,9 +156,13 @@ func TestScopedAdminOnlySeesAssignedHotelsBuyoutsAndSales(t *testing.T) {
 	// Hotelier isolation: Admin A creates a new Hotelier -> visible ONLY to Admin A & SuperAdmin, NOT Admin B (404)
 	newHotelier := client.ActingAs(&adminA).PostJSON("/admin/hoteliers", map[string]any{
 		"name": "Goa Partner Owner", "email": "goa-owner@example.com", "password": "password123",
-	}).AssertCreated().JSON[struct{ Hotelier models.User `json:"hotelier"` }]().Hotelier
+	}).AssertCreated().JSON[struct {
+		Hotelier models.User `json:"hotelier"`
+	}]().Hotelier
 
-	hoteliersA := client.ActingAs(&adminA).GetJSON("/admin/hoteliers").AssertOK().JSON[struct{ Hoteliers []models.User `json:"hoteliers"` }]().Hoteliers
+	hoteliersA := client.ActingAs(&adminA).GetJSON("/admin/hoteliers").AssertOK().JSON[struct {
+		Hoteliers []models.User `json:"hoteliers"`
+	}]().Hoteliers
 	foundInA := false
 	for _, h := range hoteliersA {
 		if h.ID == newHotelier.ID {
@@ -145,7 +173,9 @@ func TestScopedAdminOnlySeesAssignedHotelsBuyoutsAndSales(t *testing.T) {
 		t.Fatalf("Admin A should see hotelier they created")
 	}
 
-	hoteliersB := client.ActingAs(&adminB).GetJSON("/admin/hoteliers").AssertOK().JSON[struct{ Hoteliers []models.User `json:"hoteliers"` }]().Hoteliers
+	hoteliersB := client.ActingAs(&adminB).GetJSON("/admin/hoteliers").AssertOK().JSON[struct {
+		Hoteliers []models.User `json:"hoteliers"`
+	}]().Hoteliers
 	for _, h := range hoteliersB {
 		if h.ID == newHotelier.ID {
 			t.Fatalf("Admin B leaked hotelier created by Admin A")
@@ -157,7 +187,9 @@ func TestScopedAdminOnlySeesAssignedHotelsBuyoutsAndSales(t *testing.T) {
 	newHotel := client.ActingAs(&newHotelier).PostJSON("/hotels", map[string]any{
 		"name": "Goa Cliffside Resort", "address": "99 Vagator Rd", "city": "Goa", "country": "India",
 		"phone": "+91 98200 77777", "email": "cliffside@example.com",
-	}).AssertCreated().JSON[struct{ Hotel models.Hotel `json:"hotel"` }]().Hotel
+	}).AssertCreated().JSON[struct {
+		Hotel models.Hotel `json:"hotel"`
+	}]().Hotel
 
 	client.ActingAs(&adminA).GetJSON("/hotels/" + strconv.FormatInt(newHotel.ID, 10)).AssertOK()
 	client.ActingAs(&adminB).GetJSON("/hotels/" + strconv.FormatInt(newHotel.ID, 10)).AssertNotFound()

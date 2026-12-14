@@ -113,4 +113,3 @@ func currentActorID(r *web.Request) *int64 {
 func wantsJSON(r *web.Request) bool {
 	return r.WantsJSON() && r.Header.Get("X-Inertia") == ""
 }
-

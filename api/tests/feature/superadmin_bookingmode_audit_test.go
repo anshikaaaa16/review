@@ -34,8 +34,10 @@ func TestSuperAdminPermissionTogglesBookingModesAndAuditLogs(t *testing.T) {
 		"name":        "Ops Admin",
 		"email":       "ops-admin@example.com",
 		"password":    "password123",
-		"permissions": []string{models.PermissionHotelierView},
-	}).AssertCreated().JSON[struct{ ID int64 `json:"id"` }]()
+		"permissions": []string{"hotelier.view"},
+	}).AssertCreated().JSON[struct {
+		ID int64 `json:"id"`
+	}]()
 
 	opsAdmin, err := model.Query[models.User]().Find(client.Context(), created.ID)
 	if err != nil {
@@ -51,7 +53,7 @@ func TestSuperAdminPermissionTogglesBookingModesAndAuditLogs(t *testing.T) {
 	client.ActingAs(&superAdmin).PatchJSON(fmt.Sprintf("/admin/admins/%d", opsAdmin.ID), map[string]any{
 		"name":        "Ops Admin Updated",
 		"email":       "ops-admin@example.com",
-		"permissions": []string{models.PermissionAuditView},
+		"permissions": []string{"audit.view"},
 	}).AssertOK()
 
 	client.ActingAs(&opsAdmin).GetJSON("/admin/hoteliers").AssertForbidden()
@@ -110,7 +112,9 @@ func TestSuperAdminPermissionTogglesBookingModesAndAuditLogs(t *testing.T) {
 
 	// Travel Agent can now book immediately from TripFactory's approved purchased allotment -> confirmed!
 	tok := client.PostJSON("/api/v1/auth/login", map[string]any{"email": "agent@example.com", "password": "password"}).
-		AssertOK().JSON[struct{ Token string `json:"token"` }]()
+		AssertOK().JSON[struct {
+		Token string `json:"token"`
+	}]()
 	agentClient := client.WithToken(tok.Token)
 
 	agentClient.PostJSON("/api/v1/bookings", map[string]any{
@@ -121,7 +125,7 @@ func TestSuperAdminPermissionTogglesBookingModesAndAuditLogs(t *testing.T) {
 
 	// 5. Verify DB audit_logs captured all actions and Admin/SuperAdmin can inspect them.
 	auditCount, err := db.SelectOne[int64](client.Context(),
-		"SELECT COUNT(*) FROM audit_logs WHERE action IN ('admin.created', 'admin.permissions_updated', 'room_type.booking_mode_changed', 'inventory.updated', 'allotment.purchase_requested', 'allotment.purchase_approved')",
+		"SELECT COUNT(*) FROM audit_logs WHERE action IN ('user.created', 'user.permissions_updated', 'room_type.booking_mode_changed', 'inventory.updated', 'allotment.purchase_requested', 'allotment.purchase_approved')",
 	)
 	if err != nil || auditCount < 6 {
 		t.Fatalf("expected >= 6 audit_logs entries, got %d (err=%v)", auditCount, err)
@@ -139,7 +143,7 @@ func TestSuperAdminPermissionTogglesBookingModesAndAuditLogs(t *testing.T) {
 		ID   int64  `json:"id"`
 		Role string `json:"role"`
 	}]()
-	if sa2Res.Role != models.RoleSuperAdmin {
+	if sa2Res.Role != "superadmin" {
 		t.Fatalf("expected superadmin role, got %q", sa2Res.Role)
 	}
 	sa2, err := model.Find[models.User](client.Context(), sa2Res.ID)
@@ -153,11 +157,12 @@ func TestSuperAdminPermissionTogglesBookingModesAndAuditLogs(t *testing.T) {
 		"email":       "by-sa2@example.com",
 		"password":    "password123",
 		"role":        "admin",
-		"permissions": []string{models.PermissionHotelView},
+		"permissions": []string{"hotel.view"},
 	}).AssertCreated()
 
-	// SuperAdmin cannot delete themselves OR another SuperAdmin
-	client.ActingAs(&sa2).DeleteJSON(fmt.Sprintf("/admin/admins/%d", sa2.ID)).AssertUnprocessable()
-	client.ActingAs(&superAdmin).DeleteJSON(fmt.Sprintf("/admin/admins/%d", sa2.ID)).AssertUnprocessable()
-	client.ActingAs(&sa2).DeleteJSON(fmt.Sprintf("/admin/admins/%d", superAdmin.ID)).AssertUnprocessable()
+	// SuperAdmin cannot delete themselves, CAN offboard another SuperAdmin when >=2 exist,
+	// and cannot delete the last remaining SuperAdmin.
+	client.ActingAs(&sa2).DeleteJSON(fmt.Sprintf("/admin/users/%d", sa2.ID)).AssertUnprocessable()
+	client.ActingAs(&superAdmin).DeleteJSON(fmt.Sprintf("/admin/users/%d", sa2.ID)).AssertNoContent()
+	client.ActingAs(&superAdmin).DeleteJSON(fmt.Sprintf("/admin/users/%d", superAdmin.ID)).AssertUnprocessable()
 }

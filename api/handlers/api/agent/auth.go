@@ -58,4 +58,3 @@ func Me(r *web.Request) *web.Response {
 	}
 	return web.JSON(res)
 }
-

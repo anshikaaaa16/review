@@ -6,9 +6,11 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
+	"app/rbac"
 )
 
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
+	rbac.InvalidateAll()
 	with = append([]laraveltest.Option{
 		laraveltest.Env(map[string]string{
 			"APP_ENV":              "testing",

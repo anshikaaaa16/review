@@ -8,7 +8,19 @@ import (
 	"go.laravel.com/numeric"
 
 	"app/models"
+	"app/repositories"
 )
+
+const maxInventoryRangeDays = 366
+
+type RoomInventoryService struct {
+	tx    repositories.TxRunner
+	rooms repositories.RoomRepository
+}
+
+func NewRoomInventoryService(tx repositories.TxRunner, rooms repositories.RoomRepository) *RoomInventoryService {
+	return &RoomInventoryService{tx: tx, rooms: rooms}
+}
 
 type UpsertInventoryInput struct {
 	StartDate         date.Date
@@ -19,11 +31,11 @@ type UpsertInventoryInput struct {
 	IsClosed          bool
 }
 
-func (s *RoomService) ListInventories(ctx context.Context, rtID int64, from, to *date.Date) ([]models.RoomInventory, error) {
+func (s *RoomInventoryService) List(ctx context.Context, rtID int64, from, to *date.Date) ([]models.RoomInventory, error) {
 	return s.rooms.ListRoomInventories(ctx, rtID, from, to)
 }
 
-func (s *RoomService) UpsertInventory(ctx context.Context, rt *models.RoomType, in UpsertInventoryInput) ([]models.RoomInventory, []models.RoomInventory, date.Date, error) {
+func (s *RoomInventoryService) Upsert(ctx context.Context, rt *models.RoomType, in UpsertInventoryInput) ([]models.RoomInventory, []models.RoomInventory, date.Date, error) {
 	endDate := in.StartDate
 	if in.EndDate != nil {
 		endDate = *in.EndDate
@@ -69,7 +81,7 @@ func (s *RoomService) UpsertInventory(ctx context.Context, rt *models.RoomType, 
 	return prevRows, entries, endDate, err
 }
 
-func (s *RoomService) DeleteInventory(ctx context.Context, rtID, invID int64) (*models.RoomInventory, error) {
+func (s *RoomInventoryService) Delete(ctx context.Context, rtID, invID int64) (*models.RoomInventory, error) {
 	entry, err := s.rooms.FindRoomInventory(ctx, rtID, invID)
 	if err != nil || entry == nil {
 		if err == nil {

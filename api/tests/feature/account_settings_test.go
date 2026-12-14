@@ -3,7 +3,6 @@ package feature_test
 import (
 	"testing"
 
-	"app/models"
 	"app/tests"
 )
 
@@ -12,7 +11,7 @@ func TestAccountSettingsAndPasswordChangeForAdminHotelierAndAgent(t *testing.T) 
 	client.Seed("database")
 
 	// 1. Admin changes own profile & password on /account
-	admin := createUserWithRole(t, client, models.RoleAdmin)
+	admin := createUserWithRole(t, client, "admin")
 	client.ActingAs(&admin).PatchJSON("/account", map[string]any{
 		"name":  "Updated Admin Name",
 		"email": admin.Email,
@@ -33,7 +32,7 @@ func TestAccountSettingsAndPasswordChangeForAdminHotelierAndAgent(t *testing.T) 
 	}).AssertOK()
 
 	// 2. Hotelier changes password on /account
-	hotelier := createUserWithRole(t, client, models.RoleHotelier)
+	hotelier := createUserWithRole(t, client, "hotelier")
 	client.ActingAs(&hotelier).PutJSON("/account/password", map[string]any{
 		"current_password":      "password",
 		"password":              "newhotelierpass123",

@@ -3,24 +3,25 @@
 Full-stack **Wholesale B2B Hotel Marketplace** built with **Go (`go.laravel.com` v0.3.0)**, **PostgreSQL**, and **React 19 + TypeScript + Tailwind CSS v4**.
 
 ## Architecture Overview
-- **`api/`** — Shared Go backend following a clean **Controller (`handlers/`) → Service (`services/`) → Repository (`repositories/`)** architecture (zero `db`/`model` calls in handlers) + PostgreSQL migrations & modular seeders + **SuperAdmin / Admin / Hotelier Portal** (React 19 + Inertia.js v3, port `8000`) + stateless **B2B Travel Agent REST APIs (`/api/v1/*`)**.
+- **`api/`** — Shared Go backend following a strict **1:1 Controller (`handlers/`) → Service (`services/`) → Repository (`repositories/`)** architecture (zero `db`/`model` calls in handlers) + **DB-driven, cache-first RBAC (`rbac/`)** + PostgreSQL migrations & modular seeders + **SuperAdmin / Admin / Hotelier Portal** (React 19 + Inertia.js v3, port `8000`) + stateless **B2B Travel Agent REST APIs (`/api/v1/*`)**.
 - **`frontend/`** — Standalone **B2B Travel Agent Portal SPA** (React 19 + Vite + React Router v7, port `5174` / `5175`) communicating exclusively via `/api/v1/*` with zero direct database access.
+- **`SKILL.md`** — Full engineering guide documenting the 1:1 Service–Repository pattern, middleware-first DB-driven RBAC flow, cache-first permission caching strategy, and AI prompting/code-review standards.
 
 ### Code Reviewer's Map (`api/`)
 | Layer / Folder | Responsibility |
 | --- | --- |
-| `routes/` | `web.go` (portal routes) & `api.go` (`/api/v1/*` Travel Agent APIs) |
-| `handlers/` | Thin HTTP Controllers only (validation, auth, `services.From(r).*`, HTTP/Inertia response) |
-| `services/` | Domain business rules, transactions, decimal pricing, DI container (`services.go`), mock unit tests |
-| `repositories/` | Segregated Go interfaces (`interfaces.go`) & PostgreSQL SQL implementations (`*_postgres.go`) |
-| `models/` | Domain structs & compile-time role/permission constants (`role.go`, `permissions.go`, etc.) |
-| `rbac/` | Runtime HTTP middleware (`Role`, `Permission`), abilities & per-admin territory scoping (`scope.go`) |
+| `routes/` | Middleware-first `web.go` & `api.go` (`rbac.Portal(...)` + `rbac.Permission(...)`) |
+| `handlers/` | Thin HTTP Controllers ONLY (`users/`, `roles/`, `hotels/`, `api/agent/`, etc. — `0` `db`/`model` imports) |
+| `services/` | 1:1 resource services (`UserService`, `RoleService`, `TaxonomyService`, `AgentService`, `HotelCurationService`, `HotelierService`, `AccountService`, `HotelService`, `RoomTypeService`, `RoomInventoryService`, `BookingService`, `AllotmentService`, `BrandingService`, `CatalogService`, `AuthService`, `DashboardService`, `PricingService`) |
+| `repositories/` | Segregated Go interfaces & PostgreSQL implementations (`user_repository.go`, `role_repository.go`, etc.) |
+| `models/` | Pure domain structs (`role.go` with `Role` + `Permission`, `user.go`, `hotel.go`, etc. — **no hardcoded permission constants file**) |
+| `rbac/` | Cache-first RBAC resolver (`cache.go`, `rbac.go`, `cache_test.go`), `Portal`/`Permission` middleware & territory scoping (`scope.go`) |
 | `policies/` | Resource-level ownership policies (`hotel.go`) |
 | `audit/` & `confirmations/` | Audit trail recorder & TripFactory-mediated confirmation / HCN relay |
-| `database/migrations/` | All 22 ordered PostgreSQL DDL migrations (including `roles`, `permissions`, `role_permissions`, `user_permissions`, `admin_hotels`) |
+| `database/migrations/` | All 23 ordered PostgreSQL DDL migrations (including `roles.is_superadmin` & `roles.portal_access`) |
 | `database/seeders/` | Thin orchestrator (`seeders.go`), core seeders (`rbac_seeder.go`, `taxonomies.go`, `users_seeder.go`), and optional demo data (`demo/`) |
-| `resources/js/` | React 19 + TypeScript Inertia frontend (`pages/`, `components/`, `layouts/`) |
-| `tests/feature/` | 24 end-to-end PostgreSQL integration tests |
+| `resources/js/` | React 19 + TypeScript Inertia frontend (`Admin/Admins/Index.tsx` Users, `Admin/Roles/Index.tsx` Dynamic Roles, `CapabilitiesList.tsx`, etc.) |
+| `tests/feature/` | 25 end-to-end PostgreSQL integration tests (+ unit tests in `rbac/` & `services/`) |
 
 ---
 
@@ -130,10 +131,10 @@ Vite proxies `/api/v1/*` and `/storage/*` automatically to `http://127.0.0.1:800
 
 ## Running Automated Tests & Type-Checks
 
-### Go Unit & Feature Tests (25 Tests Total)
+### Go Unit & Feature Tests (27 Tests Total)
 ```bash
 cd api
-go test -v ./services ./tests/feature
+go test -v ./rbac ./services ./tests/feature
 ```
 
 ### Frontend Type-Check & Build

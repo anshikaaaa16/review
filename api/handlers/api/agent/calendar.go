@@ -33,4 +33,3 @@ func AvailabilityCalendar(r *web.Request) *web.Response {
 	}
 	return web.JSON(res)
 }
-

@@ -15,34 +15,34 @@ const (
 )
 
 type Booking struct {
-	ID                 int64           `json:"id"`
-	BookingReference   string          `json:"booking_reference"`
-	AgentID            int64           `json:"agent_id"`
-	HotelID            int64           `json:"hotel_id"`
-	RoomTypeID         int64           `json:"room_type_id"`
-	CheckIn            date.Date       `json:"check_in"`
-	CheckOut           date.Date       `json:"check_out"`
-	Nights             int             `json:"nights"`
-	RoomsCount         int             `json:"rooms_count"`
-	GuestsCount        int             `json:"guests_count"`
-	GuestName          string          `json:"guest_name"`
-	GuestEmail         string          `json:"guest_email"`
-	GuestPhone         string          `json:"guest_phone"`
-	SpecialRequests    *string         `json:"special_requests"`
-	Currency           string          `json:"currency"`
-	NetTotal           numeric.Decimal `json:"net_total"`
-	B2BTotal           numeric.Decimal `json:"b2b_total" db:"b2b_total"`
-	Status                  string     `json:"status"`
-	HotelConfirmationNumber *string    `json:"hotel_confirmation_number"`
-	HotelConfirmedAt        *time.Time `json:"hotel_confirmed_at"`
-	ConfirmationSentAt      *time.Time `json:"confirmation_sent_at"`
-	ReviewedBy              *int64     `json:"reviewed_by"`
-	ReviewedAt         *time.Time      `json:"reviewed_at"`
-	RejectionReason    *string         `json:"rejection_reason"`
-	CancelledAt        *time.Time      `json:"cancelled_at"`
-	CancellationReason *string         `json:"cancellation_reason"`
-	CreatedAt          time.Time       `json:"created_at"`
-	UpdatedAt          time.Time       `json:"updated_at"`
+	ID                      int64           `json:"id"`
+	BookingReference        string          `json:"booking_reference"`
+	AgentID                 int64           `json:"agent_id"`
+	HotelID                 int64           `json:"hotel_id"`
+	RoomTypeID              int64           `json:"room_type_id"`
+	CheckIn                 date.Date       `json:"check_in"`
+	CheckOut                date.Date       `json:"check_out"`
+	Nights                  int             `json:"nights"`
+	RoomsCount              int             `json:"rooms_count"`
+	GuestsCount             int             `json:"guests_count"`
+	GuestName               string          `json:"guest_name"`
+	GuestEmail              string          `json:"guest_email"`
+	GuestPhone              string          `json:"guest_phone"`
+	SpecialRequests         *string         `json:"special_requests"`
+	Currency                string          `json:"currency"`
+	NetTotal                numeric.Decimal `json:"net_total"`
+	B2BTotal                numeric.Decimal `json:"b2b_total" db:"b2b_total"`
+	Status                  string          `json:"status"`
+	HotelConfirmationNumber *string         `json:"hotel_confirmation_number"`
+	HotelConfirmedAt        *time.Time      `json:"hotel_confirmed_at"`
+	ConfirmationSentAt      *time.Time      `json:"confirmation_sent_at"`
+	ReviewedBy              *int64          `json:"reviewed_by"`
+	ReviewedAt              *time.Time      `json:"reviewed_at"`
+	RejectionReason         *string         `json:"rejection_reason"`
+	CancelledAt             *time.Time      `json:"cancelled_at"`
+	CancellationReason      *string         `json:"cancellation_reason"`
+	CreatedAt               time.Time       `json:"created_at"`
+	UpdatedAt               time.Time       `json:"updated_at"`
 }
 
 func (Booking) TableName() string {

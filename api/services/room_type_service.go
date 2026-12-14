@@ -9,22 +9,19 @@ import (
 	"app/repositories"
 )
 
-const maxInventoryRangeDays = 366
-
-type RoomService struct {
-	tx    repositories.TxRunner
+type RoomTypeService struct {
 	rooms repositories.RoomRepository
 }
 
-func NewRoomService(tx repositories.TxRunner, rooms repositories.RoomRepository) *RoomService {
-	return &RoomService{tx: tx, rooms: rooms}
+func NewRoomTypeService(rooms repositories.RoomRepository) *RoomTypeService {
+	return &RoomTypeService{rooms: rooms}
 }
 
-func (s *RoomService) ListRoomTypes(ctx context.Context, hotelID int64) ([]models.RoomType, error) {
+func (s *RoomTypeService) List(ctx context.Context, hotelID int64) ([]models.RoomType, error) {
 	return s.rooms.ListRoomTypes(ctx, hotelID)
 }
 
-func (s *RoomService) FindRoomType(ctx context.Context, hotelID, rtID int64) (*models.RoomType, error) {
+func (s *RoomTypeService) Find(ctx context.Context, hotelID, rtID int64) (*models.RoomType, error) {
 	rt, err := s.rooms.FindRoomType(ctx, hotelID, rtID)
 	if err != nil || rt == nil {
 		if err == nil {
@@ -35,7 +32,7 @@ func (s *RoomService) FindRoomType(ctx context.Context, hotelID, rtID int64) (*m
 	return rt, nil
 }
 
-func (s *RoomService) CreateRoomType(ctx context.Context, rt models.RoomType) (*models.RoomType, error) {
+func (s *RoomTypeService) Create(ctx context.Context, rt models.RoomType) (*models.RoomType, error) {
 	if rt.BasePrice.Sign() <= 0 {
 		return nil, &ValidationError{Field: "base_price", Message: "The base_price field must be greater than 0."}
 	}
@@ -64,7 +61,7 @@ func (s *RoomService) CreateRoomType(ctx context.Context, rt models.RoomType) (*
 	return &rt, nil
 }
 
-func (s *RoomService) UpdateRoomType(ctx context.Context, rt *models.RoomType, vals map[string]any, newPrice *numeric.Decimal, newTotal, newAllot *int, newMode *string) error {
+func (s *RoomTypeService) Update(ctx context.Context, rt *models.RoomType, vals map[string]any, newPrice *numeric.Decimal, newTotal, newAllot *int, newMode *string) error {
 	if newPrice != nil {
 		if newPrice.Sign() <= 0 {
 			return &ValidationError{Field: "base_price", Message: "The base_price field must be greater than 0."}
@@ -96,11 +93,11 @@ func (s *RoomService) UpdateRoomType(ctx context.Context, rt *models.RoomType, v
 	return nil
 }
 
-func (s *RoomService) DeleteRoomType(ctx context.Context, rt *models.RoomType) error {
+func (s *RoomTypeService) Delete(ctx context.Context, rt *models.RoomType) error {
 	return s.rooms.DeleteRoomType(ctx, rt)
 }
 
-func (s *RoomService) UpdateBookingMode(ctx context.Context, rt *models.RoomType, mode string) (string, error) {
+func (s *RoomTypeService) UpdateBookingMode(ctx context.Context, rt *models.RoomType, mode string) (string, error) {
 	if mode != models.BookingModeInstant && mode != models.BookingModeApprovalRequired {
 		return "", &ValidationError{Field: "booking_mode", Message: "Booking mode must be 'instant' or 'approval_required'."}
 	}

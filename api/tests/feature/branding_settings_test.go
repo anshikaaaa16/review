@@ -16,8 +16,8 @@ func TestAdminConfigurableBrandingAndPublicAPI(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk("public"))
 	client.Seed("rbac")
 
-	admin := createUserWithRole(t, client, models.RoleAdmin)
-	hotelier := createUserWithRole(t, client, models.RoleHotelier)
+	admin := createUserWithRole(t, client, "admin")
+	hotelier := createUserWithRole(t, client, "hotelier")
 
 	// 1. Public API returns default TripFactory branding before any admin edits
 	initBody := client.GetJSON("/api/v1/branding").AssertOK().JSON[struct {
@@ -73,11 +73,11 @@ func TestAdminConfigurableBrandingAndPublicAPI(t *testing.T) {
 	}
 
 	// 6. SuperAdmin revokes branding.manage permission from Admin -> Admin is immediately forbidden (403)
-	superAdmin := createUserWithRole(t, client, models.RoleSuperAdmin)
+	superAdmin := createUserWithRole(t, client, "superadmin")
 	client.ActingAs(&superAdmin).PatchJSON("/admin/admins/"+strconv.FormatInt(admin.ID, 10), map[string]any{
 		"name":        admin.Name,
 		"email":       admin.Email,
-		"permissions": []string{models.PermissionAuditView},
+		"permissions": []string{"audit.view"},
 	}).AssertOK()
 
 	client.ActingAs(&admin).PutJSON("/admin/branding", map[string]any{
@@ -96,4 +96,3 @@ func TestAdminConfigurableBrandingAndPublicAPI(t *testing.T) {
 		t.Fatalf("branding reset failed: %+v", resetBody.Branding)
 	}
 }
-

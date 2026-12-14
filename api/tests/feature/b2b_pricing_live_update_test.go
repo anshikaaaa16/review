@@ -35,7 +35,9 @@ func TestLiveRateUpdatesAndAgentMarkupApplyToPurchasedDates(t *testing.T) {
 
 	token := client.PostJSON("/api/v1/auth/login", map[string]any{
 		"email": "agent@example.com", "password": "password",
-	}).AssertOK().JSON[struct{ Token string `json:"token"` }]().Token
+	}).AssertOK().JSON[struct {
+		Token string `json:"token"`
+	}]().Token
 
 	getLiveRate := func() string {
 		res := client.WithHeader("Authorization", "Bearer "+token).GetJSON(

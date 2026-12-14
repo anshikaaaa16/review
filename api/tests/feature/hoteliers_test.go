@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/models"
+	"app/rbac"
 	"app/tests"
 )
 
@@ -16,9 +17,9 @@ func TestAdminHotelierCRUDAndPermissions(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("rbac")
 
-	admin := createUserWithRole(t, client, models.RoleAdmin)
-	otherAdmin := createUserWithRole(t, client, models.RoleAdmin)
-	hotelier := createUserWithRole(t, client, models.RoleHotelier)
+	admin := createUserWithRole(t, client, "admin")
+	otherAdmin := createUserWithRole(t, client, "admin")
+	hotelier := createUserWithRole(t, client, "hotelier")
 
 	client.GetJSON("/admin/hoteliers").AssertStatus(http.StatusUnauthorized)
 
@@ -83,20 +84,22 @@ func TestAdminHotelierCRUDAndPermissions(t *testing.T) {
 		DELETE FROM role_permissions
 		WHERE role_id = ?
 		  AND permission_id = (SELECT id FROM permissions WHERE name = ?)
-	`, *admin.RoleID, models.PermissionHotelierDelete)
+	`, *admin.RoleID, "hotelier.delete")
 	if err != nil {
 		t.Fatalf("revoking hotelier.delete: %v", err)
 	}
+	rbac.InvalidateRole(*admin.RoleID)
 	client.ActingAs(&admin).DeleteJSON(createdPath).AssertForbidden()
 
 	_, err = db.Exec(client.Context(), `
 		INSERT INTO role_permissions (role_id, permission_id, created_at, updated_at)
 		SELECT ?, id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM permissions WHERE name = ?
-	`, *admin.RoleID, models.PermissionHotelierDelete)
+	`, *admin.RoleID, "hotelier.delete")
 	if err != nil {
 		t.Fatalf("re-granting hotelier.delete: %v", err)
 	}
+	rbac.InvalidateRole(*admin.RoleID)
 	client.ActingAs(&admin).DeleteJSON(createdPath).AssertNoContent()
 	client.AssertModelMissing(&created.Hotelier)
 }

@@ -12,19 +12,19 @@ import (
 )
 
 func seedDefaultUsers(ctx context.Context) error {
-	superAdminRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", models.RoleSuperAdmin)
+	superAdminRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", "superadmin")
 	if err != nil {
 		return fmt.Errorf("finding superadmin role: %w", err)
 	}
-	adminRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", models.RoleAdmin)
+	adminRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", "admin")
 	if err != nil {
 		return fmt.Errorf("finding admin role: %w", err)
 	}
-	hotelierRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", models.RoleHotelier)
+	hotelierRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", "hotelier")
 	if err != nil {
 		return fmt.Errorf("finding hotelier role: %w", err)
 	}
-	agentRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", models.RoleAgent)
+	agentRoleID, err := db.SelectOne[int64](ctx, "SELECT id FROM roles WHERE name = ?", "agent")
 	if err != nil {
 		return fmt.Errorf("finding agent role: %w", err)
 	}

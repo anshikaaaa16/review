@@ -16,6 +16,7 @@ type User struct {
 	Password        string     `json:"-"`
 	RememberToken   *string    `json:"-"`
 	RoleID          *int64     `json:"role_id"`
+	HotelScope      string     `json:"hotel_scope" db:",default"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 }

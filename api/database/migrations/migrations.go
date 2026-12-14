@@ -25,4 +25,5 @@ var All = []db.Migration{
 	{Name: "2026_12_10_170000_create_brand_settings_table", Run: createBrandSettingsTable},
 	{Name: "2026_12_10_180000_create_admin_hotels_scope", Run: createAdminHotelsScope},
 	{Name: "2026_12_10_190000_add_created_by_to_users", Run: addCreatedByToUsers},
+	{Name: "2026_12_10_200000_add_rbac_flags_to_roles", Run: addRBACFlagsToRoles},
 }

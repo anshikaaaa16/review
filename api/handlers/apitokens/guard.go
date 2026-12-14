@@ -16,4 +16,3 @@ func User(r *web.Request) (*models.User, error) {
 	}
 	return auth.Found(user, nil)
 }
-

@@ -18,20 +18,27 @@ func (platformConfirmationAdapter) DispatchViaPlatform(ctx context.Context, book
 
 // Services is the central dependency injection container wired into Laravel for Go.
 // Controllers access business services via services.From(r) without coupling to SQL/DB details.
+// Services is the central 1:1 resource dependency injection container wired into Laravel for Go.
+// Controllers resolve focused domain services via services.From(r) without touching SQL or models.
 type Services struct {
-	Pricing     *PricingService
-	Bookings    *BookingService
-	Allotments  *AllotmentService
-	Branding    *BrandingService
-	Catalog     *CatalogService
-	Auth        *AuthService
-	Dashboards  *DashboardService
-	Ops         *OpsService
-	AdminAgents *AdminAgentService
-	Hoteliers   *HotelierAdminService
-	AdminCore   *AdminCoreService
-	Hotels      *HotelService
-	Rooms       *RoomService
+	Pricing         *PricingService
+	Bookings        *BookingService
+	Allotments      *AllotmentService
+	Branding        *BrandingService
+	Catalog         *CatalogService
+	Auth            *AuthService
+	Dashboards      *DashboardService
+	Ops             *OpsService
+	Users           *UserService
+	Roles           *RoleService
+	Taxonomies      *TaxonomyService
+	Agents          *AgentService
+	HotelCuration   *HotelCurationService
+	Hoteliers       *HotelierService
+	Account         *AccountService
+	Hotels          *HotelService
+	RoomTypes       *RoomTypeService
+	RoomInventories *RoomInventoryService
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -39,7 +46,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	bookingRepo := repositories.PostgresBookingRepo{}
 	inventoryRepo := repositories.PostgresInventoryRepo{}
 	supplyRepo := repositories.PostgresHotelSupplyRepo{}
-	agentRepo := repositories.PostgresAgentProfileRepo{}
+	agentProfileRepo := repositories.PostgresAgentProfileRepo{}
 	allotmentRepo := repositories.PostgresAllotmentPurchaseRepo{}
 	brandingRepo := repositories.PostgresBrandingRepo{}
 	catalogRepo := repositories.PostgresCatalogRepo{}
@@ -49,8 +56,9 @@ func New(env *config.Env, app *laravel.App) Services {
 	opsPurchaseRepo := repositories.PostgresOpsPurchaseRepo{}
 	adminAgentRepo := repositories.PostgresAdminAgentRepo{}
 	curationRepo := repositories.PostgresHotelCurationRepo{}
-	usersAdminRepo := repositories.PostgresUsersAdminRepo{}
-	masterDataRepo := repositories.PostgresMasterDataRepo{}
+	userRepo := repositories.PostgresUserRepo{}
+	roleRepo := repositories.PostgresRoleRepo{}
+	taxonomyRepo := repositories.PostgresMasterDataRepo{}
 	hotelRepo := repositories.PostgresHotelRepo{}
 	roomRepo := repositories.PostgresRoomRepo{}
 
@@ -59,23 +67,27 @@ func New(env *config.Env, app *laravel.App) Services {
 	return Services{
 		Pricing: pricing,
 		Bookings: NewBookingService(
-			tx, bookingRepo, inventoryRepo, supplyRepo, agentRepo, pricing, platformConfirmationAdapter{},
+			tx, bookingRepo, inventoryRepo, supplyRepo, agentProfileRepo, pricing, platformConfirmationAdapter{},
 		),
-		Allotments:  NewAllotmentService(tx, allotmentRepo, inventoryRepo, supplyRepo),
-		Branding:    NewBrandingService(brandingRepo),
-		Catalog:     NewCatalogService(catalogRepo, agentRepo, pricing),
-		Auth:        NewAuthService(authRepo, agentRepo),
-		Dashboards:  NewDashboardService(dashboardRepo),
-		Ops:         NewOpsService(tx, opsBookingRepo, opsPurchaseRepo, bookingRepo, allotmentRepo, inventoryRepo),
-		AdminAgents: NewAdminAgentService(tx, adminAgentRepo, curationRepo),
-		Hoteliers:   NewHotelierAdminService(usersAdminRepo),
-		AdminCore:   NewAdminCoreService(tx, usersAdminRepo, masterDataRepo),
-		Hotels:      NewHotelService(tx, hotelRepo, usersAdminRepo),
-		Rooms:       NewRoomService(tx, roomRepo),
+		Allotments:      NewAllotmentService(tx, allotmentRepo, inventoryRepo, supplyRepo),
+		Branding:        NewBrandingService(brandingRepo),
+		Catalog:         NewCatalogService(catalogRepo, agentProfileRepo, pricing),
+		Auth:            NewAuthService(authRepo, agentProfileRepo),
+		Dashboards:      NewDashboardService(dashboardRepo),
+		Ops:             NewOpsService(tx, opsBookingRepo, opsPurchaseRepo, bookingRepo, allotmentRepo, inventoryRepo),
+		Users:           NewUserService(tx, userRepo, roleRepo),
+		Roles:           NewRoleService(tx, roleRepo),
+		Taxonomies:      NewTaxonomyService(taxonomyRepo),
+		Agents:          NewAgentService(tx, adminAgentRepo),
+		HotelCuration:   NewHotelCurationService(tx, curationRepo),
+		Hoteliers:       NewHotelierService(userRepo),
+		Account:         NewAccountService(userRepo),
+		Hotels:          NewHotelService(tx, hotelRepo, userRepo),
+		RoomTypes:       NewRoomTypeService(roomRepo),
+		RoomInventories: NewRoomInventoryService(tx, roomRepo),
 	}
 }
 
 func From(ctx context.Context) *Services {
 	return laravel.ServicesOf[*Services](ctx)
 }
-

@@ -12,9 +12,9 @@ func TestDailyRoomInventoryPricingAndAllotment(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("rbac")
 
-	admin := createUserWithRole(t, client, models.RoleAdmin)
-	hotelierA := createUserWithRole(t, client, models.RoleHotelier)
-	hotelierB := createUserWithRole(t, client, models.RoleHotelier)
+	admin := createUserWithRole(t, client, "admin")
+	hotelierA := createUserWithRole(t, client, "hotelier")
+	hotelierB := createUserWithRole(t, client, "hotelier")
 
 	hotel := client.ActingAs(&hotelierA).PostJSON("/hotels", map[string]any{
 		"name":    "Royal Orchid Stay",
@@ -91,11 +91,11 @@ func TestDailyRoomInventoryPricingAndAllotment(t *testing.T) {
 		AssertJSONPath("inventory.0.price", "7500.00").
 		AssertJSONPath("inventory.0.platform_allotment", 6).
 		JSON[struct {
-			Inventory []models.RoomInventory `json:"inventory"`
-		}]().Inventory
+		Inventory []models.RoomInventory `json:"inventory"`
+	}]().Inventory
 
 	// Admin can inspect inventory & prices (read-only oversight) with date range filter.
-	client.ActingAs(&admin).GetJSON(invPath + "?from=2026-12-20&to=2026-12-21").
+	client.ActingAs(&admin).GetJSON(invPath+"?from=2026-12-20&to=2026-12-21").
 		AssertOK().
 		AssertJSONCount("inventory", 2).
 		AssertJSONPath("inventory.1.price", "7500.00")

@@ -21,14 +21,17 @@ func AdminHotelScope(ctx context.Context, user *models.User) (bool, []int64, err
 	if user == nil {
 		return true, []int64{}, nil
 	}
-	role, err := UserRole(ctx, user)
+	role, err := UserRoleRecord(ctx, user)
 	if err != nil {
 		return false, nil, err
 	}
-	if role == models.RoleSuperAdmin {
+	if role == nil {
+		return true, []int64{}, nil
+	}
+	if role.IsSuperAdmin {
 		return false, nil, nil
 	}
-	if role != models.RoleAdmin {
+	if role.PortalAccess != "admin" {
 		return false, nil, nil
 	}
 
@@ -84,7 +87,7 @@ func AllowedHotelierIDs(ctx context.Context, user *models.User) (bool, []int64, 
 		return false, nil, nil
 	}
 
-	hotelierRoleID, err := RoleIDByName(ctx, models.RoleHotelier)
+	hotelierRoleID, err := RoleIDByName(ctx, "hotelier")
 	if err != nil {
 		return false, nil, err
 	}

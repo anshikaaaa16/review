@@ -32,7 +32,9 @@ func TestHotelsAppearInAgentPortalOnlyAfterAdminPurchasesAllotment(t *testing.T)
 	}
 
 	tok := client.PostJSON("/api/v1/auth/login", map[string]any{"email": "agent@example.com", "password": "password"}).
-		AssertOK().JSON[struct{ Token string `json:"token"` }]()
+		AssertOK().JSON[struct {
+		Token string `json:"token"`
+	}]()
 	agent := client.WithToken(tok.Token)
 
 	ci := time.Now().UTC().AddDate(0, 0, 5).Format("2006-01-02")
@@ -40,7 +42,9 @@ func TestHotelsAppearInAgentPortalOnlyAfterAdminPurchasesAllotment(t *testing.T)
 
 	// 1. Before Admin purchases allotment: hidden from Agent Portal search (not in list), 404 on detail, 422 on booking!
 	beforeSearch := agent.GetJSON(fmt.Sprintf("/api/v1/hotels?check_in=%s&check_out=%s", ci, co)).AssertOK().JSON[struct {
-		Hotels []struct{ ID int64 `json:"id"` } `json:"hotels"`
+		Hotels []struct {
+			ID int64 `json:"id"`
+		} `json:"hotels"`
 	}]()
 	for _, h := range beforeSearch.Hotels {
 		if h.ID == unpurchasedHotel.ID {
@@ -68,7 +72,9 @@ func TestHotelsAppearInAgentPortalOnlyAfterAdminPurchasesAllotment(t *testing.T)
 
 	// 3. Immediately visible in Agent Portal search, detail, and bookable at ₹12,500/night!
 	afterSearch := agent.GetJSON(fmt.Sprintf("/api/v1/hotels?check_in=%s&check_out=%s", ci, co)).AssertOK().JSON[struct {
-		Hotels []struct{ ID int64 `json:"id"` } `json:"hotels"`
+		Hotels []struct {
+			ID int64 `json:"id"`
+		} `json:"hotels"`
 	}]()
 	found := false
 	for _, h := range afterSearch.Hotels {

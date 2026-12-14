@@ -102,9 +102,9 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
                     <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                         {isSuperAdmin && (
                             <Link
-                                href="/admin/admins"
+                                href="/admin/users"
                                 className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition sm:px-3 sm:py-2 ${
-                                    page.url.startsWith('/admin/admins')
+                                    page.url.startsWith('/admin/users') || page.url.startsWith('/admin/admins')
                                         ? 'border-[#1d70d8] bg-[#1d70d8] text-white'
                                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50 dark:border-white/15 dark:bg-white/10 dark:text-slate-100'
                                 }`}

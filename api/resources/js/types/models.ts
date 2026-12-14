@@ -126,6 +126,8 @@ export interface RoleItem {
     id: number;
     name: string;
     description: string | null;
+    is_superadmin?: boolean;
+    portal_access?: string;
 }
 
 export interface PermissionItem {

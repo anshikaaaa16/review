@@ -15,9 +15,9 @@ func TestHotelierProfileManagement(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("rbac")
 
-	admin := createUserWithRole(t, client, models.RoleAdmin)
-	hotelier := createUserWithRole(t, client, models.RoleHotelier)
-	otherHotelier := createUserWithRole(t, client, models.RoleHotelier)
+	admin := createUserWithRole(t, client, "admin")
+	hotelier := createUserWithRole(t, client, "hotelier")
+	otherHotelier := createUserWithRole(t, client, "hotelier")
 
 	client.GetJSON("/hotelier/profile").AssertStatus(http.StatusUnauthorized)
 	client.ActingAs(&admin).GetJSON("/hotelier/profile").AssertForbidden()
@@ -25,7 +25,7 @@ func TestHotelierProfileManagement(t *testing.T) {
 	client.ActingAs(&hotelier).GetJSON("/hotelier/profile").
 		AssertOK().
 		AssertJSONPath("profile.email", hotelier.Email).
-		AssertJSONPath("role", models.RoleHotelier)
+		AssertJSONPath("role", "hotelier")
 
 	client.ActingAs(&hotelier).PatchJSON("/hotelier/profile", map[string]any{
 		"name":    "Sunset Resort Owner",

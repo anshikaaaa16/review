@@ -20,7 +20,7 @@ func NewDashboardService(repo repositories.DashboardRepository) *DashboardServic
 }
 
 func (s *DashboardService) AdminDashboard(ctx context.Context, user *models.User) (map[string]any, error) {
-	hotelierRoleID, err := rbac.RoleIDByName(ctx, models.RoleHotelier)
+	hotelierRoleID, err := rbac.RoleIDByName(ctx, "hotelier")
 	if err != nil {
 		return nil, err
 	}
