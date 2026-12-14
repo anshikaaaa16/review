@@ -42,23 +42,37 @@ rule.Field(&f.Password, rule.Required, rule.Min(8), hash.Password, rule.Confirme
 }
 
 func Show(r *web.Request) *web.Response {
-user := models.CurrentUser(r)
-role, err := rbac.UserRole(r, user)
-if err != nil {
-return web.Fail(err)
-}
-permissions, err := rbac.UserPermissions(r, user)
-if err != nil {
-return web.Fail(err)
-}
-if wantsJSON(r) {
-return web.JSON(map[string]any{"profile": user, "role": role, "permissions": permissions})
-}
-page := "Hotelier/Profile"
-if strings.HasPrefix(r.URL.Path, "/account") {
-page = "Account/Settings"
-}
-return inertia.Render(page, inertia.Props{"profile": user, "role": role, "permissions": permissions})
+	user := models.CurrentUser(r)
+	role, err := rbac.UserRole(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	permissions, err := rbac.UserPermissions(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	permissionDetails, err := rbac.UserPermissionItems(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if wantsJSON(r) {
+		return web.JSON(map[string]any{
+			"profile":            user,
+			"role":               role,
+			"permissions":        permissions,
+			"permission_details": permissionDetails,
+		})
+	}
+	page := "Hotelier/Profile"
+	if strings.HasPrefix(r.URL.Path, "/account") {
+		page = "Account/Settings"
+	}
+	return inertia.Render(page, inertia.Props{
+		"profile":           user,
+		"role":              role,
+		"permissions":       permissions,
+		"permissionDetails": permissionDetails,
+	})
 }
 
 func Update(r *web.Request) *web.Response {

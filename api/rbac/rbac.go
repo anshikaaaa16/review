@@ -107,6 +107,48 @@ func UserPermissions(ctx context.Context, user *models.User) ([]string, error) {
 	return permissions, nil
 }
 
+// UserPermissionItems returns the user's effective Permission rows (including module and human-readable description) directly from PostgreSQL.
+func UserPermissionItems(ctx context.Context, user *models.User) ([]models.Permission, error) {
+	if user == nil || user.RoleID == nil {
+		return []models.Permission{}, nil
+	}
+
+	role, err := UserRole(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	if role == models.RoleSuperAdmin {
+		items, err := db.Select[models.Permission](ctx, "SELECT * FROM permissions ORDER BY module, name")
+		if err != nil {
+			return nil, fmt.Errorf("loading superadmin permission items: %w", err)
+		}
+		if items == nil {
+			return []models.Permission{}, nil
+		}
+		return items, nil
+	}
+
+	items, err := db.Select[models.Permission](
+		ctx,
+		`SELECT p.*
+		 FROM permissions p
+		 LEFT JOIN role_permissions rp ON rp.permission_id = p.id AND rp.role_id = ?
+		 LEFT JOIN user_permissions up ON up.permission_id = p.id AND up.user_id = ?
+		 WHERE COALESCE(up.granted, rp.permission_id IS NOT NULL) = true
+		 ORDER BY p.module, p.name`,
+		*user.RoleID,
+		user.ID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("loading user permission items: %w", err)
+	}
+	if items == nil {
+		return []models.Permission{}, nil
+	}
+
+	return items, nil
+}
+
 func HasPermission(ctx context.Context, user *models.User, permissionKey string) (bool, error) {
 	if user == nil || user.RoleID == nil || permissionKey == "" {
 		return false, nil

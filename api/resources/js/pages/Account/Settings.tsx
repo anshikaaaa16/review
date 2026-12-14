@@ -1,12 +1,20 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { CapabilitiesList } from '../../components/CapabilitiesList';
 import { FormInput } from '../../components/FormInput';
 import { RoleBadge } from '../../components/StatusBadge';
 import { AppLayout } from '../../layouts/AppLayout';
 import { useBranding } from '../../lib/branding';
-import type { User } from '../../types/models';
+import type { PermissionItem, User } from '../../types/models';
 
-export default function AccountSettings({ profile, role, permissions }: { profile: User; role: string; permissions: string[] }) {
+interface Props {
+    profile: User;
+    role: string;
+    permissions: string[];
+    permissionDetails?: PermissionItem[];
+}
+
+export default function AccountSettings({ profile, role, permissions, permissionDetails = [] }: Props) {
     const branding = useBranding();
     const canManageBranding = role === 'superadmin' || permissions.includes('branding.manage');
     const pf = useForm({ name: profile.name, email: profile.email });
@@ -50,11 +58,15 @@ export default function AccountSettings({ profile, role, permissions }: { profil
 
                     <div className="space-y-6">
                         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-                            <h2 className="text-base font-bold text-[#0f2544]">Assigned Role</h2>
-                            <div className="mt-3"><RoleBadge role={role} /></div>
-                            <p className="mt-4 text-xs font-bold text-slate-500 uppercase">Permissions</p>
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                                {permissions.map((p) => <span key={p} className="rounded bg-slate-100 px-2 py-1 font-mono text-[11px] font-medium text-slate-700">{p}</span>)}
+                            <div className="flex items-center justify-between gap-2">
+                                <h2 className="text-base font-bold text-[#0f2544]">Your Access &amp; Capabilities</h2>
+                                <RoleBadge role={role} />
+                            </div>
+                            <p className="mt-1 text-xs text-slate-500">
+                                Actions currently enabled for your account:
+                            </p>
+                            <div className="mt-4 max-h-[28rem] overflow-y-auto pr-1">
+                                <CapabilitiesList items={permissionDetails} emptyText="No capabilities enabled for your account." />
                             </div>
                         </div>
                         {canManageBranding && (

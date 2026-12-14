@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { AdminAccountRow } from '@/components/AdminAccountModal';
+import { CapabilitiesList } from '@/components/CapabilitiesList';
 import type { PermissionItem } from '@/types/models';
 
 interface Props {
@@ -11,19 +12,19 @@ interface Props {
 }
 
 export function UserPermissionsModal({ account, everyPermission, onClose }: Props) {
-    const grouped = useMemo(() => {
+    const items = useMemo(() => {
         const meta = new Map(everyPermission.map((p) => [p.name, p]));
-        const map = new Map<string, { name: string; description: string | null }[]>();
-        for (const permName of account.permissions) {
+        return account.permissions.map((permName, idx) => {
             const dbItem = meta.get(permName);
-            const mod = dbItem?.module || permName.split('.')[0] || 'general';
-            if (!map.has(mod)) map.set(mod, []);
-            map.get(mod)!.push({
-                name: permName,
-                description: dbItem?.description ?? null,
-            });
-        }
-        return Array.from(map.entries());
+            return (
+                dbItem ?? {
+                    id: idx + 1,
+                    name: permName,
+                    module: permName.split('.')[0] || 'general',
+                    description: null,
+                }
+            );
+        });
     }, [account.permissions, everyPermission]);
 
     return createPortal(
@@ -38,7 +39,7 @@ export function UserPermissionsModal({ account, everyPermission, onClose }: Prop
                 <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
                     <div>
                         <h2 className="text-base font-extrabold text-[#0f2544]">
-                            {account.name} &mdash; Permissions ({account.permissions.length})
+                            {account.name} &mdash; What They Can Do ({items.length})
                         </h2>
                         <p className="mt-0.5 text-xs text-slate-500">
                             {account.email} &middot; Role: <strong className="uppercase">{account.role || 'no role'}</strong>
@@ -54,35 +55,8 @@ export function UserPermissionsModal({ account, everyPermission, onClose }: Prop
                     </button>
                 </div>
 
-                <div className="flex-1 space-y-4 overflow-y-auto p-5">
-                    {grouped.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-                            <p className="text-sm font-semibold text-slate-600">No permissions assigned to this user.</p>
-                        </div>
-                    ) : (
-                        grouped.map(([mod, items]) => (
-                            <div key={mod} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
-                                <div className="mb-2 flex items-center justify-between">
-                                    <span className="text-[11px] font-extrabold tracking-wider text-[#0f2544] uppercase">
-                                        {mod}
-                                    </span>
-                                    <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-slate-500">
-                                        {items.length}
-                                    </span>
-                                </div>
-                                <div className="grid gap-2 sm:grid-cols-2">
-                                    {items.map((item) => (
-                                        <div key={item.name} className="rounded-lg border border-slate-200/80 bg-white px-3 py-2">
-                                            <p className="font-mono text-xs font-bold text-[#1d70d8]">{item.name}</p>
-                                            {item.description && (
-                                                <p className="mt-0.5 text-[11px] text-slate-500">{item.description}</p>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        ))
-                    )}
+                <div className="flex-1 overflow-y-auto p-5">
+                    <CapabilitiesList items={items} emptyText="No permissions assigned to this user." />
                 </div>
 
                 <div className="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-3">
