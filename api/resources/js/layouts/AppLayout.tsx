@@ -83,6 +83,7 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
             <SidebarNav
                 isAdmin={isAdmin}
                 isSuperAdmin={canManageUsers}
+                permissions={permissions}
                 canManageBranding={canManageBranding}
                 canViewAudit={canViewAudit}
                 fullUrl={page.url}

@@ -5,6 +5,7 @@ import { BrandLogo, useBranding } from '../lib/branding';
 interface Props {
     isAdmin: boolean;
     isSuperAdmin?: boolean;
+    permissions?: string[];
     canManageBranding?: boolean;
     canViewAudit?: boolean;
     fullUrl: string;
@@ -33,28 +34,39 @@ function NavIcon({ path }: { path: string }) {
     );
 }
 
-export function SidebarNav({ isAdmin, isSuperAdmin = false, canManageBranding = false, canViewAudit = false, fullUrl, mobileOpen = false, onCloseMobile }: Props) {
+export function SidebarNav({ isAdmin, isSuperAdmin = false, permissions = [], canManageBranding = false, canViewAudit = false, fullUrl, mobileOpen = false, onCloseMobile }: Props) {
     const branding = useBranding();
     const currentPath = fullUrl.split('?')[0];
     const inHotels = currentPath.startsWith('/hotels') || currentPath.startsWith('/admin/master-data');
     const isBuilder = /^\/hotels\/\d+/.test(currentPath);
 
+    const has = (perm: string) => permissions.includes(perm);
+    const canViewHoteliers = has('hotelier.view');
+    const canViewAgents = has('agent.view');
+    const canViewHotels = has('hotel.view');
+    const canCreateHotels = has('hotel.create');
+    const canViewBookings = has('booking.view');
+
     const subLinks = isAdmin
         ? [
-              { label: 'Hotels', href: '/hotels', active: fullUrl === '/hotels' },
-              { label: 'Add New Hotel', href: '/hotels?new=1', active: fullUrl === '/hotels?new=1' },
-              { label: 'Hotel Amenities', href: '/admin/master-data?tab=amenities', active: fullUrl.includes('tab=amenities') },
-              {
-                  label: 'Hotel Types',
-                  href: '/admin/master-data?tab=hotel-types',
-                  active: fullUrl.includes('tab=hotel-types') || (currentPath === '/admin/master-data' && !fullUrl.includes('tab=')),
-              },
-              { label: 'Hotel Badges', href: '/admin/master-data?tab=badges', active: fullUrl.includes('tab=badges') },
-              { label: 'Traveller Types', href: '/admin/master-data?tab=traveller-types', active: fullUrl.includes('tab=traveller-types') },
+              ...(canViewHotels ? [{ label: 'Hotels', href: '/hotels', active: fullUrl === '/hotels' }] : []),
+              ...(canCreateHotels ? [{ label: 'Add New Hotel', href: '/hotels?new=1', active: fullUrl === '/hotels?new=1' }] : []),
+              ...(canViewHotels
+                  ? [
+                        { label: 'Hotel Amenities', href: '/admin/master-data?tab=amenities', active: fullUrl.includes('tab=amenities') },
+                        {
+                            label: 'Hotel Types',
+                            href: '/admin/master-data?tab=hotel-types',
+                            active: fullUrl.includes('tab=hotel-types') || (currentPath === '/admin/master-data' && !fullUrl.includes('tab=')),
+                        },
+                        { label: 'Hotel Badges', href: '/admin/master-data?tab=badges', active: fullUrl.includes('tab=badges') },
+                        { label: 'Traveller Types', href: '/admin/master-data?tab=traveller-types', active: fullUrl.includes('tab=traveller-types') },
+                    ]
+                  : []),
           ]
         : [
-              { label: 'My Hotels', href: '/hotels', active: fullUrl === '/hotels' },
-              { label: 'Add New Hotel', href: '/hotels?new=1', active: fullUrl === '/hotels?new=1' },
+              ...(canViewHotels ? [{ label: 'My Hotels', href: '/hotels', active: fullUrl === '/hotels' }] : []),
+              ...(canCreateHotels ? [{ label: 'Add New Hotel', href: '/hotels?new=1', active: fullUrl === '/hotels?new=1' }] : []),
           ];
 
     const mainCls = (active: boolean) =>
@@ -96,18 +108,26 @@ export function SidebarNav({ isAdmin, isSuperAdmin = false, canManageBranding = 
                 )}
                 {isAdmin && (
                     <>
-                        <Link href="/admin/hoteliers" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/admin/hoteliers'))}>
-                            <NavIcon path={ICONS.users} /><span>Hoteliers</span>
-                        </Link>
-                        <Link href="/admin/agents" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/admin/agents'))}>
-                            <NavIcon path={ICONS.agents} /><span>Travel Agents</span>
-                        </Link>
-                        <Link href="/admin/purchases" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/admin/purchases'))}>
-                            <NavIcon path={ICONS.purchase} /><span>Buy Hotel Inventory</span>
-                        </Link>
-                        <Link href="/admin/bookings" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/admin/bookings'))}>
-                            <NavIcon path={ICONS.bookings} /><span>B2B Bookings</span>
-                        </Link>
+                        {canViewHoteliers && (
+                            <Link href="/admin/hoteliers" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/admin/hoteliers'))}>
+                                <NavIcon path={ICONS.users} /><span>Hoteliers</span>
+                            </Link>
+                        )}
+                        {canViewAgents && (
+                            <Link href="/admin/agents" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/admin/agents'))}>
+                                <NavIcon path={ICONS.agents} /><span>Travel Agents</span>
+                            </Link>
+                        )}
+                        {canViewHotels && (
+                            <Link href="/admin/purchases" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/admin/purchases'))}>
+                                <NavIcon path={ICONS.purchase} /><span>Buy Hotel Inventory</span>
+                            </Link>
+                        )}
+                        {canViewBookings && (
+                            <Link href="/admin/bookings" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/admin/bookings'))}>
+                                <NavIcon path={ICONS.bookings} /><span>B2B Bookings</span>
+                            </Link>
+                        )}
                         {canViewAudit && (
                             <Link href="/admin/audit-logs" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/admin/audit-logs'))}>
                                 <NavIcon path={ICONS.audit} /><span>Audit Trail</span>
@@ -115,22 +135,24 @@ export function SidebarNav({ isAdmin, isSuperAdmin = false, canManageBranding = 
                         )}
                     </>
                 )}
-                <div>
-                    <Link href="/hotels" onClick={onCloseMobile} className={mainCls(inHotels)}>
-                        <NavIcon path={ICONS.hotels} /><span>Hotels</span>
-                    </Link>
-                    {inHotels && (
-                        <div className="mx-2.5 mt-1 rounded-xl bg-white/5 py-1.5">
-                            {subLinks.map((sub) => (
-                                <Link key={sub.href} href={sub.href} onClick={onCloseMobile} className={`block px-4 py-1.5 text-xs transition ${sub.active ? 'font-bold text-[#6cb4ff]' : 'text-blue-100/75 hover:text-white'}`}>
-                                    {sub.label}
-                                </Link>
-                            ))}
-                            {isBuilder && <span className="block px-4 py-1.5 text-xs font-bold text-[#6cb4ff]">Hotel Builder</span>}
-                        </div>
-                    )}
-                </div>
-                {!isAdmin && (
+                {canViewHotels && (
+                    <div>
+                        <Link href="/hotels" onClick={onCloseMobile} className={mainCls(inHotels)}>
+                            <NavIcon path={ICONS.hotels} /><span>Hotels</span>
+                        </Link>
+                        {inHotels && subLinks.length > 0 && (
+                            <div className="mx-2.5 mt-1 rounded-xl bg-white/5 py-1.5">
+                                {subLinks.map((sub) => (
+                                    <Link key={sub.href} href={sub.href} onClick={onCloseMobile} className={`block px-4 py-1.5 text-xs transition ${sub.active ? 'font-bold text-[#6cb4ff]' : 'text-blue-100/75 hover:text-white'}`}>
+                                        {sub.label}
+                                    </Link>
+                                ))}
+                                {isBuilder && <span className="block px-4 py-1.5 text-xs font-bold text-[#6cb4ff]">Hotel Builder</span>}
+                            </div>
+                        )}
+                    </div>
+                )}
+                {!isAdmin && canViewBookings && (
                     <Link href="/hotelier/bookings" onClick={onCloseMobile} className={mainCls(currentPath.startsWith('/hotelier/bookings'))}>
                         <NavIcon path={ICONS.bookings} /><span>Allotment Bookings</span>
                     </Link>

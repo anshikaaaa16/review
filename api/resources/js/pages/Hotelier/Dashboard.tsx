@@ -1,10 +1,10 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 
 import { HotelierAnalyticsRow, type HotelSummary } from '../../components/HotelierAnalyticsRow';
 import { SparkKpiCard } from '../../components/SparkKpiCard';
 import { StatusBadge } from '../../components/StatusBadge';
 import { AppLayout } from '../../layouts/AppLayout';
-import type { Hotel } from '../../types/models';
+import type { Hotel, SharedProps } from '../../types/models';
 
 interface Props {
     hotels: Hotel[];
@@ -18,6 +18,9 @@ interface Props {
 }
 
 export default function HotelierDashboard({ hotels, hotelSummaries, stats }: Props) {
+    const permissions = usePage<SharedProps>().props.auth?.permissions ?? [];
+    const canViewHotels = permissions.includes('hotel.view');
+    const canCreateHotels = permissions.includes('hotel.create');
     const activeHotels = hotels.filter((h) => h.is_active).length;
     const utilization = stats.totalRooms > 0 ? Math.round((stats.totalAllotment / stats.totalRooms) * 100) : 0;
 
@@ -31,17 +34,19 @@ export default function HotelierDashboard({ hotels, hotelSummaries, stats }: Pro
                 actions={
                     <>
                         <Link
-                            href="/hotelier/profile"
+                            href="/account"
                             className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0f2544] shadow-xs transition hover:bg-slate-50 sm:text-sm"
                         >
                             Account &amp; Security
                         </Link>
-                        <Link
-                            href="/hotels?new=1"
-                            className="rounded-xl bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/20 transition hover:brightness-110 sm:text-sm"
-                        >
-                            + Add New Hotel
-                        </Link>
+                        {canCreateHotels && (
+                            <Link
+                                href="/hotels?new=1"
+                                className="rounded-xl bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/20 transition hover:brightness-110 sm:text-sm"
+                            >
+                                + Add New Hotel
+                            </Link>
+                        )}
                     </>
                 }
             >
@@ -90,13 +95,14 @@ export default function HotelierDashboard({ hotels, hotelSummaries, stats }: Pro
                         roomTypes={stats.roomTypes}
                     />
 
-                    <div>
-                        <div className="mb-4 flex items-center justify-between">
-                            <h2 className="text-base font-bold text-[#0f2544]">Your Properties</h2>
-                            <Link href="/hotels" className="text-sm font-semibold text-[#1d70d8] hover:underline">
-                                Manage all →
-                            </Link>
-                        </div>
+                    {canViewHotels && (
+                        <div>
+                            <div className="mb-4 flex items-center justify-between">
+                                <h2 className="text-base font-bold text-[#0f2544]">Your Properties</h2>
+                                <Link href="/hotels" className="text-sm font-semibold text-[#1d70d8] hover:underline">
+                                    Manage all →
+                                </Link>
+                            </div>
 
                         {hotels.length === 0 ? (
                             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
@@ -148,7 +154,8 @@ export default function HotelierDashboard({ hotels, hotelSummaries, stats }: Pro
                                 })}
                             </div>
                         )}
-                    </div>
+                        </div>
+                    )}
                 </div>
             </AppLayout>
         </>

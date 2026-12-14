@@ -63,16 +63,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 		Destroy: hoteliers.Destroy,
 	})
 
-	// Master taxonomy CRUD
-	admin.Get("/master-data", masterdata.Index).Name("masterdata.index")
-	admin.Post("/master-data/{kind}", masterdata.Store).Name("masterdata.store")
-	admin.Match([]string{http.MethodPut, http.MethodPatch}, "/master-data/{kind}/{id}", masterdata.Update).Name("masterdata.update")
-	admin.Delete("/master-data/{kind}/{id}", masterdata.Destroy).Name("masterdata.destroy")
+    // Master taxonomy CRUD (gated by hotel.view)
+	admin.Middleware(rbac.Permission("hotel.view")).Get("/master-data", masterdata.Index).Name("masterdata.index")
+	admin.Middleware(rbac.Permission("hotel.view")).Post("/master-data/{kind}", masterdata.Store).Name("masterdata.store")
+	admin.Middleware(rbac.Permission("hotel.view")).Match([]string{http.MethodPut, http.MethodPatch}, "/master-data/{kind}/{id}", masterdata.Update).Name("masterdata.update")
+	admin.Middleware(rbac.Permission("hotel.view")).Delete("/master-data/{kind}/{id}", masterdata.Destroy).Name("masterdata.destroy")
 
 	// Hotel curation (is_featured, badges) and internal supplier details
-	admin.Match([]string{http.MethodPut, http.MethodPatch}, "/hotels/{hotel}/curation", adminhotels.UpdateCuration).Name("hotels.curation")
-	admin.Get("/hotels/{hotel}/supplier", adminhotels.ShowSupplier).Name("hotels.supplier.show")
-	admin.Match([]string{http.MethodPut, http.MethodPatch}, "/hotels/{hotel}/supplier", adminhotels.UpdateCuration).Name("hotels.supplier.update")
+	admin.Middleware(rbac.Permission("hotel.view")).Match([]string{http.MethodPut, http.MethodPatch}, "/hotels/{hotel}/curation", adminhotels.UpdateCuration).Name("hotels.curation")
+	admin.Middleware(rbac.Permission("hotel.view")).Get("/hotels/{hotel}/supplier", adminhotels.ShowSupplier).Name("hotels.supplier.show")
+	admin.Middleware(rbac.Permission("hotel.view")).Match([]string{http.MethodPut, http.MethodPatch}, "/hotels/{hotel}/supplier", adminhotels.UpdateCuration).Name("hotels.supplier.update")
 
 	// Travel Agents CRUD
 	admin.Middleware(rbac.Permission("agent.view")).Get("/agents", adminagents.Index).Name("agents.index")
@@ -86,10 +86,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 	admin.Middleware(rbac.Permission("booking.cancel")).Post("/bookings/{booking}/cancel", adminbookings.Cancel).Name("bookings.cancel")
 	admin.Match([]string{http.MethodPut, http.MethodPatch}, "/room-types/{room_type}/markup", adminbookings.UpdateMarkup).Name("room-types.markup")
 
-	// Allotment Purchases
-	admin.Get("/purchases", adminpurchases.Index).Name("purchases.index")
-	admin.Post("/purchases", adminpurchases.Store).Name("purchases.store")
-	admin.Post("/purchases/{purchase}/cancel", adminpurchases.Cancel).Name("purchases.cancel")
+	// Allotment Purchases (gated by hotel.view)
+	admin.Middleware(rbac.Permission("hotel.view")).Get("/purchases", adminpurchases.Index).Name("purchases.index")
+	admin.Middleware(rbac.Permission("hotel.view")).Post("/purchases", adminpurchases.Store).Name("purchases.store")
+	admin.Middleware(rbac.Permission("hotel.view")).Post("/purchases/{purchase}/cancel", adminpurchases.Cancel).Name("purchases.cancel")
 
 	// Audit Trail
 	admin.Middleware(rbac.Permission("audit.view")).Get("/audit-logs", auditlogs.Index).Name("auditlogs.index")
