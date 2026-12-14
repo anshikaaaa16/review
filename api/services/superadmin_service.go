@@ -35,15 +35,12 @@ type AdminListData struct {
 	AllPermissions    []models.Permission
 	EveryPermission   []models.Permission
 	DefaultAdminPerms []string
+	RoleDefaultPerms  map[string][]string
 	AllHotels         []repositories.HotelOption
 }
 
 func (s *AdminCoreService) ListAdmins(ctx context.Context) (AdminListData, error) {
 	var out AdminListData
-	adminRoleID, err := rbac.RoleIDByName(ctx, models.RoleAdmin)
-	if err != nil {
-		return out, err
-	}
 	allUsersRaw, err := s.users.ListAllUsers(ctx)
 	if err != nil {
 		return out, err
@@ -51,18 +48,17 @@ func (s *AdminCoreService) ListAdmins(ctx context.Context) (AdminListData, error
 	if out.AllRoles, err = s.users.ListAllRoles(ctx); err != nil {
 		return out, err
 	}
-	excluded := []string{
-		models.PermissionCatalogSearch, models.PermissionBookingCreate, models.PermissionHotelUpdate,
-		models.PermissionAdminView, models.PermissionAdminCreate, models.PermissionAdminUpdate, models.PermissionAdminDelete,
-	}
-	if out.AllPermissions, err = s.users.ListAssignablePermissions(ctx, excluded); err != nil {
-		return out, err
-	}
 	if out.EveryPermission, err = s.users.ListAllPermissions(ctx); err != nil {
 		return out, err
 	}
-	if out.DefaultAdminPerms, err = s.users.ListRolePermissionNames(ctx, adminRoleID); err != nil {
+	// Load all permissions directly from the database (no hardcoded exclusion list).
+	out.AllPermissions = out.EveryPermission
+	if out.RoleDefaultPerms, err = s.users.ListAllRoleDefaultPermissions(ctx); err != nil {
 		return out, err
+	}
+	out.DefaultAdminPerms = out.RoleDefaultPerms[models.RoleAdmin]
+	if out.DefaultAdminPerms == nil {
+		out.DefaultAdminPerms = []string{}
 	}
 	if out.AllHotels, err = s.users.ListHotelOptions(ctx); err != nil {
 		return out, err
@@ -106,11 +102,18 @@ func (s *AdminCoreService) CreateAdmin(ctx context.Context, in AdminAccountInput
 	} else if dup {
 		return 0, "", "", &ValidationError{Field: "email", Message: "An account with this email already exists."}
 	}
-	targetRole := normRole(in.Role)
-	roleID, err := rbac.RoleIDByName(ctx, targetRole)
+	roleName := strings.TrimSpace(strings.ToLower(in.Role))
+	if roleName == "" {
+		roleName = models.RoleAdmin
+	}
+	dbRole, err := s.users.FindRoleByName(ctx, roleName)
 	if err != nil {
 		return 0, "", "", err
 	}
+	if dbRole == nil {
+		return 0, "", "", &ValidationError{Field: "role", Message: "The selected role does not exist in the database."}
+	}
+	targetRole := dbRole.Name
 	hashed, err := hash.Make(ctx, rawPassword)
 	if err != nil {
 		return 0, "", "", err
@@ -121,7 +124,7 @@ func (s *AdminCoreService) CreateAdmin(ctx context.Context, in AdminAccountInput
 	}
 	var newID int64
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		uid, err := s.users.InsertAdminUser(txCtx, strings.TrimSpace(in.Name), email, hashed, roleID, scope)
+		uid, err := s.users.InsertAdminUser(txCtx, strings.TrimSpace(in.Name), email, hashed, dbRole.ID, scope)
 		if err != nil {
 			return err
 		}
@@ -132,16 +135,12 @@ func (s *AdminCoreService) CreateAdmin(ctx context.Context, in AdminAccountInput
 		if err := s.users.SyncUserPermissions(txCtx, uid, in.Permissions); err != nil {
 			return err
 		}
-		return s.users.SyncAdminHotels(txCtx, uid, scope, in.AssignedHotelIDs)
+		if targetRole == models.RoleAdmin {
+			return s.users.SyncAdminHotels(txCtx, uid, scope, in.AssignedHotelIDs)
+		}
+		return nil
 	})
 	return newID, targetRole, scope, err
-}
-
-func normRole(raw string) string {
-	if strings.TrimSpace(strings.ToLower(raw)) == models.RoleSuperAdmin {
-		return models.RoleSuperAdmin
-	}
-	return models.RoleAdmin
 }
 
 func normScope(raw string) string {

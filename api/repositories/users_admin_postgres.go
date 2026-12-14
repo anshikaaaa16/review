@@ -20,12 +20,15 @@ type UsersAdminRepository interface {
 	ListHoteliers(ctx context.Context, roleID int64, restricted bool, allowedIDs []int64) ([]models.User, error)
 	CountHotelsByHotelier(ctx context.Context, restricted bool, allowedHotelIDs []int64) (map[int64]int64, error)
 	FindUserByRoleAndID(ctx context.Context, roleIDs []int64, id int64) (*models.User, error)
+	FindUserByID(ctx context.Context, id int64) (*models.User, error)
+	FindRoleByName(ctx context.Context, name string) (*models.Role, error)
 	CreateHotelier(ctx context.Context, u *models.User, createdBy *int64) (bool, error)
 	DeleteUserModel(ctx context.Context, u *models.User) error
 	ListAdminsAndSuperAdmins(ctx context.Context, roleIDs []int64) ([]models.User, error)
 	ListAllUsers(ctx context.Context) ([]models.User, error)
 	ListAllRoles(ctx context.Context) ([]models.Role, error)
 	ListAllPermissions(ctx context.Context) ([]models.Permission, error)
+	ListAllRoleDefaultPermissions(ctx context.Context) (map[string][]string, error)
 	ListAssignablePermissions(ctx context.Context, excluded []string) ([]models.Permission, error)
 	ListRolePermissionNames(ctx context.Context, roleID int64) ([]string, error)
 	ListHotelOptions(ctx context.Context) ([]HotelOption, error)
@@ -86,6 +89,22 @@ func (PostgresUsersAdminRepo) FindUserByRoleAndID(ctx context.Context, roleIDs [
 		return nil, nil
 	}
 	return &u, err
+}
+
+func (PostgresUsersAdminRepo) FindUserByID(ctx context.Context, id int64) (*models.User, error) {
+	u, err := model.Query[models.User]().Find(ctx, id)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	return &u, err
+}
+
+func (PostgresUsersAdminRepo) FindRoleByName(ctx context.Context, name string) (*models.Role, error) {
+	r, err := db.SelectOne[models.Role](ctx, "SELECT * FROM roles WHERE LOWER(name) = LOWER(?)", name)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	return &r, err
 }
 
 func (PostgresUsersAdminRepo) CreateHotelier(ctx context.Context, u *models.User, createdBy *int64) (bool, error) {

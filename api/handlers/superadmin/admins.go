@@ -20,6 +20,7 @@ func Index(r *web.Request) *web.Response {
 			"all_permissions":     data.AllPermissions,
 			"every_permission":    data.EveryPermission,
 			"default_admin_perms": data.DefaultAdminPerms,
+			"role_default_perms":  data.RoleDefaultPerms,
 			"all_hotels":          data.AllHotels,
 		})
 	}
@@ -30,6 +31,7 @@ func Index(r *web.Request) *web.Response {
 		"allPermissions":    data.AllPermissions,
 		"everyPermission":   data.EveryPermission,
 		"defaultAdminPerms": data.DefaultAdminPerms,
+		"roleDefaultPerms":  data.RoleDefaultPerms,
 		"allHotels":         data.AllHotels,
 	})
 }

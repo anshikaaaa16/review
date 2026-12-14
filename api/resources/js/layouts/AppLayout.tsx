@@ -112,7 +112,7 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
                                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z" />
                                 </svg>
-                                <span className="hidden sm:inline">Admins</span>
+                                <span className="hidden sm:inline">Users</span>
                             </Link>
                         )}
                         {canManageBranding && (

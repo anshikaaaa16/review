@@ -11,15 +11,7 @@ import (
 )
 
 func (s *AdminCoreService) UpdateAdmin(ctx context.Context, adminID int64, in AdminAccountInput) (map[string]any, string, string, []int64, error) {
-	adminRoleID, err := rbac.RoleIDByName(ctx, models.RoleAdmin)
-	if err != nil {
-		return nil, "", "", nil, err
-	}
-	superRoleID, err := rbac.RoleIDByName(ctx, models.RoleSuperAdmin)
-	if err != nil {
-		return nil, "", "", nil, err
-	}
-	target, err := s.users.FindUserByRoleAndID(ctx, []int64{adminRoleID, superRoleID}, adminID)
+	target, err := s.users.FindUserByID(ctx, adminID)
 	if err != nil || target == nil {
 		if err == nil {
 			err = ErrNotFound
@@ -33,17 +25,22 @@ func (s *AdminCoreService) UpdateAdmin(ctx context.Context, adminID int64, in Ad
 		return nil, "", "", nil, &ValidationError{Field: "email", Message: "Another account already uses this email."}
 	}
 	oldRole, _ := rbac.UserRole(ctx, target)
-	targetRole := oldRole
+	targetRoleName := oldRole
 	if strings.TrimSpace(in.Role) != "" {
-		targetRole = normRole(in.Role)
+		targetRoleName = strings.TrimSpace(strings.ToLower(in.Role))
 	}
-	if oldRole == models.RoleSuperAdmin && targetRole != models.RoleSuperAdmin {
+	if oldRole == models.RoleSuperAdmin && targetRoleName != models.RoleSuperAdmin {
 		return nil, "", "", nil, &ValidationError{Field: "role", Message: "SuperAdmin accounts cannot be demoted."}
 	}
-	newRoleID := adminRoleID
-	if targetRole == models.RoleSuperAdmin {
-		newRoleID = superRoleID
+	dbRole, err := s.users.FindRoleByName(ctx, targetRoleName)
+	if err != nil {
+		return nil, "", "", nil, err
 	}
+	if dbRole == nil {
+		return nil, "", "", nil, &ValidationError{Field: "role", Message: "The selected role does not exist in the database."}
+	}
+	targetRole := dbRole.Name
+	newRoleID := dbRole.ID
 	oldPerms, _ := rbac.UserPermissions(ctx, target)
 	oldRest, oldHIDs, _ := rbac.AdminHotelScope(ctx, target)
 	oldScope := rbac.HotelScopeAll
@@ -80,7 +77,7 @@ func (s *AdminCoreService) UpdateAdmin(ctx context.Context, adminID int64, in Ad
 		if err := s.users.SyncUserPermissions(txCtx, target.ID, in.Permissions); err != nil {
 			return err
 		}
-		if strings.TrimSpace(in.HotelScope) != "" || oldRole == models.RoleSuperAdmin {
+		if targetRole == models.RoleAdmin && (strings.TrimSpace(in.HotelScope) != "" || oldRole != models.RoleAdmin) {
 			return s.users.SyncAdminHotels(txCtx, target.ID, scope, assigned)
 		}
 		return nil
@@ -89,15 +86,7 @@ func (s *AdminCoreService) UpdateAdmin(ctx context.Context, adminID int64, in Ad
 }
 
 func (s *AdminCoreService) DeleteAdmin(ctx context.Context, actor *models.User, adminID int64) (*models.User, string, error) {
-	adminRoleID, err := rbac.RoleIDByName(ctx, models.RoleAdmin)
-	if err != nil {
-		return nil, "", err
-	}
-	superRoleID, err := rbac.RoleIDByName(ctx, models.RoleSuperAdmin)
-	if err != nil {
-		return nil, "", err
-	}
-	target, err := s.users.FindUserByRoleAndID(ctx, []int64{adminRoleID, superRoleID}, adminID)
+	target, err := s.users.FindUserByID(ctx, adminID)
 	if err != nil || target == nil {
 		if err == nil {
 			err = ErrNotFound

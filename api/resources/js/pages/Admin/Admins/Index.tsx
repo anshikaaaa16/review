@@ -17,11 +17,12 @@ interface Props {
     allPermissions: PermissionItem[];
     everyPermission?: PermissionItem[];
     defaultAdminPerms: string[];
+    roleDefaultPerms?: Record<string, string[]>;
     allHotels?: HotelOption[];
 }
 
 export default function SuperAdminAdminsIndex({
-    admins, allUsers, allRoles = [], allPermissions, everyPermission, defaultAdminPerms, allHotels = [],
+    admins, allUsers, allRoles = [], allPermissions, everyPermission, defaultAdminPerms, roleDefaultPerms = {}, allHotels = [],
 }: Props) {
     const currentUserId = usePage<SharedProps>().props.auth?.user?.id ?? null;
     const [modalOpen, setModalOpen] = useState(false);
@@ -60,14 +61,14 @@ export default function SuperAdminAdminsIndex({
             <Head title="Users - TripFactory" />
             <AppLayout
                 title="Users"
-                subtitle="Manage all platform users, inspect live permissions from the database, and filter by role, permission, or user."
+                subtitle="Manage all users, roles, and permissions dynamically from PostgreSQL."
                 actions={
                     <button
                         type="button"
                         onClick={() => { setEditing(null); setModalOpen(true); }}
                         className="cursor-pointer rounded-xl bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] px-4 py-2.5 text-sm font-bold text-white shadow-sm"
                     >
-                        + Add Admin / SuperAdmin
+                        + Add User
                     </button>
                 }
             >
@@ -115,8 +116,10 @@ export default function SuperAdminAdminsIndex({
                 {modalOpen && (
                     <AdminAccountModal
                         editing={editing}
+                        allRoles={allRoles}
                         allPermissions={allPermissions}
                         defaultPerms={defaultAdminPerms}
+                        roleDefaultPerms={roleDefaultPerms}
                         allHotels={allHotels}
                         onClose={() => { setModalOpen(false); setEditing(null); }}
                     />
@@ -124,9 +127,9 @@ export default function SuperAdminAdminsIndex({
 
                 <ConfirmDialog
                     open={deleting !== null}
-                    title="Delete Admin Account?"
-                    message={`Permanently delete Admin "${deleting?.name ?? ''}" (${deleting?.email ?? ''})?`}
-                    confirmLabel="Delete Admin"
+                    title="Delete User Account?"
+                    message={`Permanently delete user "${deleting?.name ?? ''}" (${deleting?.email ?? ''})?`}
+                    confirmLabel="Delete User"
                     onCancel={() => setDeleting(null)}
                     onConfirm={() => {
                         if (deleting) router.delete(`/admin/admins/${deleting.id}`, { onFinish: () => setDeleting(null) });

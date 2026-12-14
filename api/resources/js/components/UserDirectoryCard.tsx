@@ -1,5 +1,3 @@
-import { Link } from '@inertiajs/react';
-
 import type { AdminAccountRow } from '@/components/AdminAccountModal';
 import type { HotelOption } from '@/components/HotelScopePicker';
 
@@ -12,19 +10,21 @@ interface Props {
     onDelete: (acc: AdminAccountRow) => void;
 }
 
+const ROLE_PALETTE = [
+    'bg-blue-100 text-[#1d70d8]',
+    'bg-indigo-100 text-indigo-800',
+    'bg-emerald-100 text-emerald-800',
+    'bg-purple-100 text-purple-800',
+    'bg-teal-100 text-teal-800',
+    'bg-rose-100 text-rose-800',
+];
+
 function roleBadgeClass(role: string): string {
-    switch (role) {
-        case 'superadmin':
-            return 'bg-amber-100 text-amber-900';
-        case 'admin':
-            return 'bg-blue-100 text-[#1d70d8]';
-        case 'agent':
-            return 'bg-indigo-100 text-indigo-800';
-        case 'hotelier':
-            return 'bg-emerald-100 text-emerald-800';
-        default:
-            return 'bg-slate-100 text-slate-600';
-    }
+    if (!role) return 'bg-slate-100 text-slate-600';
+    if (role === 'superadmin') return 'bg-amber-100 text-amber-900';
+    let hash = 0;
+    for (let i = 0; i < role.length; i++) hash = (hash * 31 + role.charCodeAt(i)) >>> 0;
+    return ROLE_PALETTE[hash % ROLE_PALETTE.length];
 }
 
 export function UserDirectoryCard({
@@ -32,8 +32,6 @@ export function UserDirectoryCard({
 }: Props) {
     const isSuper = adm.role === 'superadmin';
     const isAdmin = adm.role === 'admin';
-    const isAgent = adm.role === 'agent';
-    const isHotelier = adm.role === 'hotelier';
 
     return (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-slate-300">
@@ -85,25 +83,17 @@ export function UserDirectoryCard({
                                 </button>
                             )}
                         </>
-                    ) : isAdmin ? (
+                    ) : (
                         <>
                             <button type="button" onClick={() => onEdit(adm)} className="cursor-pointer rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#1d70d8] hover:bg-blue-100">
                                 Edit
                             </button>
-                            <button type="button" onClick={() => onDelete(adm)} className="cursor-pointer rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50">
-                                Delete
-                            </button>
+                            {adm.id !== currentUserId && (
+                                <button type="button" onClick={() => onDelete(adm)} className="cursor-pointer rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50">
+                                    Delete
+                                </button>
+                            )}
                         </>
-                    ) : isAgent ? (
-                        <Link href="/admin/agents" className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100">
-                            Manage Agent &rarr;
-                        </Link>
-                    ) : isHotelier ? (
-                        <Link href="/admin/hoteliers" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100">
-                            Manage Hotelier &rarr;
-                        </Link>
-                    ) : (
-                        <span className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500">Unassigned</span>
                     )}
                 </div>
             </div>

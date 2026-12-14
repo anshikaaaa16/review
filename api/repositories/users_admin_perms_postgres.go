@@ -28,6 +28,28 @@ func (PostgresUsersAdminRepo) ListAllPermissions(ctx context.Context) ([]models.
 	return orEmpty(rows), err
 }
 
+func (PostgresUsersAdminRepo) ListAllRoleDefaultPermissions(ctx context.Context) (map[string][]string, error) {
+	type rpRow struct {
+		RoleName string `db:"role_name"`
+		PermName string `db:"perm_name"`
+	}
+	rows, err := db.Select[rpRow](ctx, `
+		SELECT r.name AS role_name, p.name AS perm_name
+		FROM roles r
+		INNER JOIN role_permissions rp ON rp.role_id = r.id
+		INNER JOIN permissions p ON p.id = rp.permission_id
+		ORDER BY r.name, p.name
+	`)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]string)
+	for _, row := range rows {
+		out[row.RoleName] = append(out[row.RoleName], row.PermName)
+	}
+	return out, nil
+}
+
 func (PostgresUsersAdminRepo) ListAssignablePermissions(ctx context.Context, excluded []string) ([]models.Permission, error) {
 	rows, err := db.Select[models.Permission](ctx, "SELECT * FROM permissions WHERE name NOT IN (?) ORDER BY module, name", db.In(excluded))
 	return orEmpty(rows), err
