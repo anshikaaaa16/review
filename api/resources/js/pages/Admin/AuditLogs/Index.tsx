@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Head, router } from '@inertiajs/react';
 
 import { AuditDiffModal } from '@/components/AuditDiffModal';
+import { PaginationBar } from '@/components/PaginationBar';
 import { AppLayout } from '@/layouts/AppLayout';
+import { useTablePageSize } from '@/store/appStore';
 import type { AuditLog, Hotel } from '@/types/models';
 
 interface Props {
@@ -16,6 +18,15 @@ export default function AdminAuditLogsIndex({ logs, hotels, filters }: Props) {
     const [entityType, setEntityType] = useState(filters.entity_type || 'all');
     const [q, setQ] = useState(filters.q || '');
     const [inspectLog, setInspectLog] = useState<AuditLog | null>(null);
+    const [perPage, setPerPage] = useTablePageSize('audit_logs');
+    const [page, setPage] = useState(1);
+
+    const lastPage = Math.max(1, Math.ceil(logs.length / perPage));
+    const safePage = Math.min(page, lastPage);
+    const visibleLogs = useMemo(() => {
+        const start = (safePage - 1) * perPage;
+        return logs.slice(start, start + perPage);
+    }, [logs, safePage, perPage]);
 
     function applyFilters(e: FormEvent) {
         e.preventDefault();
@@ -76,7 +87,7 @@ export default function AdminAuditLogsIndex({ logs, hotels, filters }: Props) {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {logs.map((log) => (
+                                {visibleLogs.map((log) => (
                                     <tr key={log.id} onClick={() => setInspectLog(log)} className="cursor-pointer hover:bg-slate-50/70">
                                         <td className="px-4 py-3 whitespace-nowrap font-mono text-[11px] text-slate-500">{new Date(log.created_at).toLocaleString()}</td>
                                         <td className="px-4 py-3">
@@ -105,6 +116,19 @@ export default function AdminAuditLogsIndex({ logs, hotels, filters }: Props) {
                         </table>
                     </div>
                 </div>
+                {logs.length > 0 && (
+                    <PaginationBar
+                        page={safePage}
+                        perPage={perPage}
+                        total={logs.length}
+                        itemLabel="audit logs"
+                        onPageChange={setPage}
+                        onPerPageChange={(next) => {
+                            setPerPage(next);
+                            setPage(1);
+                        }}
+                    />
+                )}
                 <AuditDiffModal log={inspectLog} onClose={() => setInspectLog(null)} />
             </AppLayout>
         </>

@@ -99,14 +99,14 @@ func (s *UserService) Update(ctx context.Context, actor *models.User, userID int
 	// Safe Role Downgrade: allow downgrading a SuperAdmin ONLY when at least one other SuperAdmin remains.
 	if oldIsSuper && !dbRole.IsSuperAdmin {
 		if actor != nil && actor.ID == target.ID {
-			return nil, nil, "", nil, &ValidationError{Field: "role", Message: "You cannot downgrade your own SuperAdmin account."}
+			return nil, nil, "", nil, &ValidationError{Field: "role", Message: "You cannot change the role of your own SuperAdmin account."}
 		}
 		superCount, err := s.users.CountSuperAdminUsers(ctx)
 		if err != nil {
 			return nil, nil, "", nil, err
 		}
 		if superCount <= 1 {
-			return nil, nil, "", nil, &ValidationError{Field: "role", Message: "Cannot downgrade the last remaining SuperAdmin account."}
+			return nil, nil, "", nil, &ValidationError{Field: "role", Message: "Cannot change the role of the last remaining SuperAdmin account."}
 		}
 	}
 

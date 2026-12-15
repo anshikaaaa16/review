@@ -4,8 +4,10 @@ import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { HotelFormCard } from '../../components/HotelFormCard';
 import { HotelListToolbar, type SortOption, type ViewMode } from '../../components/HotelListToolbar';
+import { PaginationBar } from '../../components/PaginationBar';
 import { StatusBadge } from '../../components/StatusBadge';
 import { AppLayout } from '../../layouts/AppLayout';
+import { useTablePageSize } from '../../store/appStore';
 import type { Hotel, SharedProps, User } from '../../types/models';
 
 interface HotelStat {
@@ -30,6 +32,8 @@ export default function HotelsIndex({ hotels, hoteliers, selectedHotelierId, hot
     const [deletingHotel, setDeletingHotel] = useState<Hotel | null>(null);
     const [sortBy, setSortBy] = useState<SortOption>('best_selling');
     const [viewMode, setViewMode] = useState<ViewMode>('horizontal');
+    const [perPage, setPerPage] = useTablePageSize('hotels');
+    const [currentPage, setCurrentPage] = useState(1);
     const hotelierNames = new Map(hoteliers.map((h) => [h.id, h.name]));
 
     const sortedHotels = useMemo(() => {
@@ -92,6 +96,13 @@ export default function HotelsIndex({ hotels, hoteliers, selectedHotelierId, hot
         });
     }, [hotels, hotelStats, sortBy]);
 
+    const lastPage = Math.max(1, Math.ceil(sortedHotels.length / perPage));
+    const safePage = Math.min(currentPage, lastPage);
+    const visibleHotels = useMemo(() => {
+        const start = (safePage - 1) * perPage;
+        return sortedHotels.slice(start, start + perPage);
+    }, [sortedHotels, safePage, perPage]);
+
     return (
         <>
             <Head title="Hotels — TripFactory" />
@@ -145,7 +156,7 @@ export default function HotelsIndex({ hotels, hoteliers, selectedHotelierId, hot
                                 : 'flex flex-col gap-3.5'
                         }
                     >
-                        {sortedHotels.map((hotel) => {
+                        {visibleHotels.map((hotel) => {
                             const st = hotelStats[String(hotel.id)];
                             const priceLabel = st?.min_price ? `₹${Number(st.min_price).toLocaleString('en-IN')}` : 'Rate not set';
 
@@ -228,6 +239,20 @@ export default function HotelsIndex({ hotels, hoteliers, selectedHotelierId, hot
                             );
                         })}
                     </div>
+                )}
+
+                {sortedHotels.length > 0 && (
+                    <PaginationBar
+                        page={safePage}
+                        perPage={perPage}
+                        total={sortedHotels.length}
+                        itemLabel="hotels"
+                        onPageChange={setCurrentPage}
+                        onPerPageChange={(next) => {
+                            setPerPage(next);
+                            setCurrentPage(1);
+                        }}
+                    />
                 )}
 
                 <ConfirmDialog

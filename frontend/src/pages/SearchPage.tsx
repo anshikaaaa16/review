@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, getAuthScope, hasCachedHotelSearch } from '../lib/api';
 import { PortalLayout } from '../components/PortalLayout';
 import { HotelCard } from '../components/HotelCard';
 import { SearchHeroBar } from '../components/SearchHeroBar';
@@ -12,35 +12,81 @@ const isoOffset = (days: number) => {
     return d.toISOString().slice(0, 10);
 };
 
+interface SavedSearchFilters {
+    q: string;
+    city: string;
+    checkIn: string;
+    checkOut: string;
+    rooms: number;
+    guests: number;
+    starRating: string;
+    hotelTypeId: string;
+    amenityId: string;
+    availableOnly: boolean;
+    sort: string;
+    viewMode: 'grid' | 'list';
+}
+
+function filtersStorageKey(): string {
+    return `tf_api_cache:filters:${getAuthScope()}:search`;
+}
+
+function loadSavedFilters(): Partial<SavedSearchFilters> {
+    if (typeof window === 'undefined') return {};
+    try {
+        const raw = window.sessionStorage.getItem(filtersStorageKey());
+        if (!raw) return {};
+        return JSON.parse(raw) as Partial<SavedSearchFilters>;
+    } catch {
+        return {};
+    }
+}
+
 export function SearchPage() {
-    const [q, setQ] = useState('');
-    const [city, setCity] = useState('');
-    const [checkIn, setCheckIn] = useState(() => isoOffset(1));
-    const [checkOut, setCheckOut] = useState(() => isoOffset(3));
-    const [rooms, setRooms] = useState(1);
-    const [guests, setGuests] = useState(2);
-    const [starRating, setStarRating] = useState('');
-    const [hotelTypeId, setHotelTypeId] = useState('');
-    const [amenityId, setAmenityId] = useState('');
-    const [availableOnly, setAvailableOnly] = useState(false);
-    const [sort, setSort] = useState('featured');
-    const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
+    const initial = loadSavedFilters();
+    const [q, setQ] = useState(() => initial.q ?? '');
+    const [city, setCity] = useState(() => initial.city ?? '');
+    const [checkIn, setCheckIn] = useState(() => initial.checkIn || isoOffset(1));
+    const [checkOut, setCheckOut] = useState(() => initial.checkOut || isoOffset(3));
+    const [rooms, setRooms] = useState(() => initial.rooms ?? 1);
+    const [guests, setGuests] = useState(() => initial.guests ?? 2);
+    const [starRating, setStarRating] = useState(() => initial.starRating ?? '');
+    const [hotelTypeId, setHotelTypeId] = useState(() => initial.hotelTypeId ?? '');
+    const [amenityId, setAmenityId] = useState(() => initial.amenityId ?? '');
+    const [availableOnly, setAvailableOnly] = useState(() => initial.availableOnly ?? false);
+    const [sort, setSort] = useState(() => initial.sort ?? 'featured');
+    const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => initial.viewMode ?? 'list');
 
     const [taxonomies, setTaxonomies] = useState<TaxonomiesResponse | null>(null);
     const [hotels, setHotels] = useState<HotelSearchItem[]>([]);
-    const [searchMeta, setSearchMeta] = useState<SearchMeta>({ check_in: isoOffset(1), check_out: isoOffset(3), nights: 2, rooms: 1, guests: 2 });
+    const [searchMeta, setSearchMeta] = useState<SearchMeta>({ check_in: checkIn, check_out: checkOut, nights: 2, rooms, guests });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    async function runSearch() {
-        setLoading(true);
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            const payload: SavedSearchFilters = {
+                q, city, checkIn, checkOut, rooms, guests,
+                starRating, hotelTypeId, amenityId, availableOnly, sort, viewMode,
+            };
+            window.sessionStorage.setItem(filtersStorageKey(), JSON.stringify(payload));
+        } catch {
+            // Ignore storage errors.
+        }
+    }, [q, city, checkIn, checkOut, rooms, guests, starRating, hotelTypeId, amenityId, availableOnly, sort, viewMode]);
+
+    async function runSearch(forceRefresh = false) {
+        const params = {
+            q, city, check_in: checkIn, check_out: checkOut, rooms, guests,
+            star_rating: starRating, hotel_type_id: hotelTypeId, amenity_id: amenityId,
+            available_only: availableOnly, sort,
+        };
+        const hitCache = !forceRefresh && hasCachedHotelSearch(params);
+        if (!hitCache) setLoading(true);
         setError(null);
         try {
-            const res = await api.searchHotels({
-                q, city, check_in: checkIn, check_out: checkOut, rooms, guests,
-                star_rating: starRating, hotel_type_id: hotelTypeId, amenity_id: amenityId,
-                available_only: availableOnly, sort,
-            });
+            const res = await api.searchHotels(params, { forceRefresh });
             setHotels(res.hotels);
             setSearchMeta(res.search);
         } catch (err) {
@@ -51,9 +97,9 @@ export function SearchPage() {
     }
 
     useEffect(() => { api.taxonomies().then(setTaxonomies).catch(() => null); }, []);
-    useEffect(() => { void runSearch(); }, [city, starRating, hotelTypeId, amenityId, availableOnly, sort]);
+    useEffect(() => { void runSearch(false); }, [city, starRating, hotelTypeId, amenityId, availableOnly, sort]);
 
-    const handleSubmit = (e: FormEvent) => { e.preventDefault(); void runSearch(); };
+    const handleSubmit = (e: FormEvent) => { e.preventDefault(); void runSearch(false); };
 
     return (
         <PortalLayout>

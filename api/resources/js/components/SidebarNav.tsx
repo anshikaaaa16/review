@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 
 import { BrandLogo, useBranding } from '../lib/branding';
+import { buildUsersNavHref, useTablePageSize } from '../store/appStore';
 
 interface Props {
     isAdmin: boolean;
@@ -36,6 +37,8 @@ function NavIcon({ path }: { path: string }) {
 
 export function SidebarNav({ isAdmin, isSuperAdmin = false, permissions = [], canManageBranding = false, canViewAudit = false, fullUrl, mobileOpen = false, onCloseMobile }: Props) {
     const branding = useBranding();
+    const [usersPerPage] = useTablePageSize('users');
+    const usersHref = buildUsersNavHref(usersPerPage);
     const currentPath = fullUrl.split('?')[0];
     const inHotels = currentPath.startsWith('/hotels') || currentPath.startsWith('/admin/master-data');
     const isBuilder = /^\/hotels\/\d+/.test(currentPath);
@@ -95,7 +98,7 @@ export function SidebarNav({ isAdmin, isSuperAdmin = false, permissions = [], ca
                 </Link>
                 {isSuperAdmin && (
                     <Link
-                        href="/admin/users"
+                        href={usersHref}
                         onClick={onCloseMobile}
                         className={mainCls(
                             currentPath.startsWith('/admin/users') ||

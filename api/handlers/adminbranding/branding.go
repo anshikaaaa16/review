@@ -1,7 +1,12 @@
 package adminbranding
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -30,9 +35,27 @@ func (f *UpdateBrandingForm) Rules() validation.Rules {
 }
 
 func PublicAPI(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{
+	payload := map[string]any{
 		"branding": services.From(r).Branding.Current(r),
-	})
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return web.Fail(err)
+	}
+	sum := sha256.Sum256(raw)
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+
+	if ifNoneMatchMatches(r.Header.Get("If-None-Match"), etag) {
+		res := web.NoContent().WithStatus(http.StatusNotModified)
+		res.Header.Set("ETag", etag)
+		res.Header.Set("Cache-Control", "public, max-age=60, must-revalidate")
+		return res
+	}
+
+	res := web.JSON(payload)
+	res.Header.Set("ETag", etag)
+	res.Header.Set("Cache-Control", "public, max-age=60, must-revalidate")
+	return res
 }
 
 func Show(r *web.Request) *web.Response {
@@ -112,4 +135,21 @@ func currentActorID(r *web.Request) *int64 {
 
 func wantsJSON(r *web.Request) bool {
 	return r.WantsJSON() && r.Header.Get("X-Inertia") == ""
+}
+
+func ifNoneMatchMatches(headerVal, etag string) bool {
+	if strings.TrimSpace(headerVal) == "" {
+		return false
+	}
+	cleanTarget := strings.Trim(strings.TrimPrefix(etag, "W/"), `"`)
+	for _, candidate := range strings.Split(headerVal, ",") {
+		c := strings.TrimSpace(candidate)
+		if c == "*" || c == etag {
+			return true
+		}
+		if strings.Trim(strings.TrimPrefix(c, "W/"), `"`) == cleanTarget {
+			return true
+		}
+	}
+	return false
 }

@@ -31,6 +31,7 @@ func Options() laravel.Options {
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Global.Prepend(middleware.CORS{})
+			m.Global.Append(middleware.CacheHeaders{})
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{

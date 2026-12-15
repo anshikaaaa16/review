@@ -12,10 +12,11 @@ interface Props {
     modalOpen: boolean;
     editing: RoleRow | null;
     onOpenEdit: (role: RoleRow) => void;
+    onCreated?: (role: RoleRow, message: string) => void;
     onCloseModal: () => void;
 }
 
-export function RolesTabPanel({ roles, allPermissions, modalOpen, editing, onOpenEdit, onCloseModal }: Props) {
+export function RolesTabPanel({ roles, allPermissions, modalOpen, editing, onOpenEdit, onCreated, onCloseModal }: Props) {
     const [deleting, setDeleting] = useState<RoleRow | null>(null);
     const [expandedRoleId, setExpandedRoleId] = useState<number | null>(null);
     const permByName = useMemo(() => new Map(allPermissions.map((p) => [p.name, p])), [allPermissions]);
@@ -43,7 +44,7 @@ export function RolesTabPanel({ roles, allPermissions, modalOpen, editing, onOpe
                                                 {r.portal_access === 'hotelier'
                                                     ? 'Hotelier Portal'
                                                     : r.portal_access === 'agent'
-                                                      ? 'Agent API'
+                                                      ? 'Agent '
                                                       : 'Admin Portal'}
                                             </span>
                                         )}
@@ -92,7 +93,7 @@ export function RolesTabPanel({ roles, allPermissions, modalOpen, editing, onOpe
             </div>
 
             {modalOpen && (
-                <RoleFormModal editing={editing} allPermissions={allPermissions} onClose={onCloseModal} />
+                <RoleFormModal editing={editing} allPermissions={allPermissions} onCreated={onCreated} onClose={onCloseModal} />
             )}
 
             <ConfirmDialog

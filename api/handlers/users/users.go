@@ -1,6 +1,7 @@
 package users
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 
 	"app/audit"
 	"app/models"
+	"app/repositories"
 	"app/services"
 )
 
@@ -96,21 +98,35 @@ func Index(r *web.Request) *web.Response {
 			"filters":             map[string]string{"q": filter.Query, "role": filter.Role, "permission": filter.Permission},
 		})
 	}
-	return inertia.Render("Admin/Admins/Index", inertia.Props{
-		"admins":            data.Admins,
-		"allUsers":          data.Users,
-		"paginatedUsers":    data.PaginatedUsers,
-		"pagination":        data.Pagination,
-		"roles":             data.RoleRows,
-		"allRoles":          data.AllRoles,
-		"allPermissions":    data.AllPermissions,
-		"everyPermission":   data.AllPermissions,
-		"defaultAdminPerms": data.DefaultAdminPerms,
-		"roleDefaultPerms":  data.RoleDefaultPerms,
-		"allHotels":         data.AllHotels,
-		"initialTab":        tab,
-		"filters":           map[string]string{"q": filter.Query, "role": filter.Role, "permission": filter.Permission},
-	})
+	props := inertia.Props{
+		"users":            data.PaginatedUsers,
+		"pagination":       data.Pagination,
+		"roleCounts":       data.RoleCounts,
+		"totalUsers":       data.TotalUsers,
+		"adminsCount":      data.AdminsCount,
+		"superAdminCount":  data.SuperAdminCount,
+		"rolesCount":       len(data.RoleRows),
+		"permissionsCount": len(data.AllPermissions),
+		"initialTab":       tab,
+		"filters":          map[string]string{"q": filter.Query, "role": filter.Role, "permission": filter.Permission},
+		// Lazy on-demand props: only fetched when the user clicks Roles, Permissions, Filter, or Add/Edit modals.
+		"roles": inertia.Optional(func(context.Context) ([]services.RoleRow, error) {
+			return data.RoleRows, nil
+		}),
+		"allPermissions": inertia.Optional(func(context.Context) ([]models.Permission, error) {
+			return data.AllPermissions, nil
+		}),
+		"allHotels": inertia.Optional(func(context.Context) ([]repositories.HotelOption, error) {
+			return data.AllHotels, nil
+		}),
+	}
+	if tab == "roles" {
+		props["roles"] = data.RoleRows
+	}
+	if tab == "permissions" {
+		props["allPermissions"] = data.AllPermissions
+	}
+	return inertia.Render("Admin/Admins/Index", props)
 }
 
 func Show(r *web.Request) *web.Response {
@@ -159,7 +175,13 @@ func Store(r *web.Request) *web.Response {
 		NewValues: map[string]any{"name": strings.TrimSpace(form.Name), "email": email, "role": roleRec.Name, "hotel_scope": scope, "permissions": form.Permissions, "assigned_hotel_ids": form.AssignedHotelIDs},
 	})
 	if r.WantsJSON() && r.Header.Get("X-Inertia") == "" {
-		return web.JSON(map[string]any{"id": newID, "role": roleRec.Name, "message": flash}).WithStatus(http.StatusCreated)
+		createdRow, _, _ := services.From(r).Users.FindByID(r, newID)
+		return web.JSON(map[string]any{
+			"id":      newID,
+			"role":    roleRec.Name,
+			"user":    createdRow,
+			"message": flash,
+		}).WithStatus(http.StatusCreated)
 	}
 	inertia.Flash(r, "success", flash)
 	return web.Redirect("/admin/users")

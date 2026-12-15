@@ -52,6 +52,10 @@ type UserDirectoryData struct {
 	PaginatedUsers    []UserAccountRow
 	Pagination        PaginationMeta
 	Admins            []UserAccountRow
+	RoleCounts        map[string]int
+	TotalUsers        int
+	AdminsCount       int
+	SuperAdminCount   int
 	RoleRows          []RoleRow
 	AllRoles          []models.Role
 	AllPermissions    []models.Permission
@@ -131,11 +135,27 @@ func (s *UserService) List(ctx context.Context, filter UserFilter) (UserDirector
 
 	out.Users = make([]UserAccountRow, 0, len(rawUsers))
 	out.Admins = make([]UserAccountRow, 0)
+	out.RoleCounts = map[string]int{"all": len(rawUsers), "none": 0}
+	out.TotalUsers = len(rawUsers)
+	for _, r := range out.AllRoles {
+		out.RoleCounts[r.Name] = 0
+	}
 
 	for _, u := range rawUsers {
 		r, hasRole := models.Role{}, false
 		if u.RoleID != nil {
 			r, hasRole = roleByID[*u.RoleID]
+		}
+		if hasRole {
+			out.RoleCounts[r.Name]++
+			if r.IsSuperAdmin {
+				out.SuperAdminCount++
+			}
+			if r.PortalAccess == "admin" {
+				out.AdminsCount++
+			}
+		} else {
+			out.RoleCounts["none"]++
 		}
 		perms := resolveBatchPermissions(hasRole, r, allPermNames, out.RoleDefaultPerms[r.Name], ovByUser[u.ID])
 		scope, assigned := rbac.HotelScopeAll, []int64{}

@@ -1,6 +1,7 @@
 package roles
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 	"go.laravel.com/web"
 
 	"app/audit"
+	"app/models"
+	"app/repositories"
 	"app/services"
 )
 
@@ -43,18 +46,23 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("Admin/Admins/Index", inertia.Props{
-		"admins":            data.Admins,
-		"allUsers":          data.Users,
-		"paginatedUsers":    data.PaginatedUsers,
-		"pagination":        data.Pagination,
-		"roles":             data.RoleRows,
-		"allRoles":          data.AllRoles,
-		"allPermissions":    data.AllPermissions,
-		"everyPermission":   data.AllPermissions,
-		"defaultAdminPerms": data.DefaultAdminPerms,
-		"roleDefaultPerms":  data.RoleDefaultPerms,
-		"allHotels":         data.AllHotels,
-		"initialTab":        "roles",
+		"users":            data.PaginatedUsers,
+		"pagination":       data.Pagination,
+		"roleCounts":       data.RoleCounts,
+		"totalUsers":       data.TotalUsers,
+		"adminsCount":      data.AdminsCount,
+		"superAdminCount":  data.SuperAdminCount,
+		"rolesCount":       len(data.RoleRows),
+		"permissionsCount": len(data.AllPermissions),
+		"roles":            data.RoleRows,
+		"allPermissions": inertia.Optional(func(context.Context) ([]models.Permission, error) {
+			return data.AllPermissions, nil
+		}),
+		"allHotels": inertia.Optional(func(context.Context) ([]repositories.HotelOption, error) {
+			return data.AllHotels, nil
+		}),
+		"initialTab": "roles",
+		"filters":    map[string]string{"q": "", "role": "", "permission": ""},
 	})
 }
 
@@ -80,7 +88,20 @@ func Store(r *web.Request) *web.Response {
 		NewValues: map[string]any{"name": created.Name, "portal_access": created.PortalAccess, "is_superadmin": created.IsSuperAdmin, "permissions": form.Permissions},
 	})
 	if r.WantsJSON() && r.Header.Get("X-Inertia") == "" {
-		return web.JSON(map[string]any{"role": created, "message": "Role created."}).WithStatus(http.StatusCreated)
+		perms := form.Permissions
+		if perms == nil {
+			perms = []string{}
+		}
+		if created.IsSuperAdmin {
+			if _, allPerms, err := services.From(r).Roles.List(r); err == nil {
+				perms = make([]string, 0, len(allPerms))
+				for _, p := range allPerms {
+					perms = append(perms, p.Name)
+				}
+			}
+		}
+		roleRow := services.RoleRow{Role: *created, UsersCount: 0, Permissions: perms}
+		return web.JSON(map[string]any{"role": roleRow, "message": "New RBAC role created."}).WithStatus(http.StatusCreated)
 	}
 	inertia.Flash(r, "success", "New RBAC role created.")
 	return web.Redirect("/admin/users?tab=roles")

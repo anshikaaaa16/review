@@ -1,13 +1,24 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { AgentCreateForm } from '@/components/AgentCreateForm';
 import { AgentsTable, type AgentRow } from '@/components/AgentsTable';
+import { PaginationBar } from '@/components/PaginationBar';
+import { useTablePageSize } from '@/store/appStore';
 
 export default function AdminAgentsIndex({ agents }: { agents: AgentRow[] }) {
     const [showCreate, setShowCreate] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<AgentRow | null>(null);
+    const [perPage, setPerPage] = useTablePageSize('agents');
+    const [page, setPage] = useState(1);
+
+    const lastPage = Math.max(1, Math.ceil(agents.length / perPage));
+    const safePage = Math.min(page, lastPage);
+    const visibleAgents = useMemo(() => {
+        const start = (safePage - 1) * perPage;
+        return agents.slice(start, start + perPage);
+    }, [agents, safePage, perPage]);
 
     function toggleActive(a: AgentRow) {
         router.patch(
@@ -51,7 +62,21 @@ export default function AdminAgentsIndex({ agents }: { agents: AgentRow[] }) {
         >
             {showCreate && <AgentCreateForm onCreated={() => setShowCreate(false)} />}
 
-            <AgentsTable agents={agents} onToggleActive={toggleActive} onSaveMarkup={saveMarkup} onDelete={setDeleteTarget} />
+            <AgentsTable agents={visibleAgents} onToggleActive={toggleActive} onSaveMarkup={saveMarkup} onDelete={setDeleteTarget} />
+
+            {agents.length > 0 && (
+                <PaginationBar
+                    page={safePage}
+                    perPage={perPage}
+                    total={agents.length}
+                    itemLabel="travel agents"
+                    onPageChange={setPage}
+                    onPerPageChange={(next) => {
+                        setPerPage(next);
+                        setPage(1);
+                    }}
+                />
+            )}
 
             <ConfirmDialog
                 open={deleteTarget !== null}

@@ -1,7 +1,8 @@
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useForm } from '@inertiajs/react';
 
+import { readXsrfToken } from '../lib/pageCache';
 import type { PermissionItem, RoleItem } from '../types/models';
 import { FormInput } from './FormInput';
 import { HotelScopePicker, type HotelOption } from './HotelScopePicker';
@@ -12,6 +13,7 @@ export interface AdminAccountRow {
     name: string;
     email: string;
     role: string;
+    role_id?: number | null;
     is_superadmin?: boolean;
     portal_access?: string;
     permissions: string[];
@@ -27,6 +29,8 @@ interface Props {
     defaultPerms: string[];
     roleDefaultPerms: Record<string, string[]>;
     allHotels: HotelOption[];
+    onEnsureHotels?: () => void;
+    onCreated?: (user: AdminAccountRow, message: string) => void;
     onClose: () => void;
 }
 
@@ -35,10 +39,11 @@ function formatRoleTitle(name: string): string {
 }
 
 export function AdminAccountModal({
-    editing, currentUserId, allRoles, allPermissions, defaultPerms, roleDefaultPerms, allHotels, onClose,
+    editing, currentUserId, allRoles, allPermissions, defaultPerms, roleDefaultPerms, allHotels, onEnsureHotels, onCreated, onClose,
 }: Props) {
     const isEdit = Boolean(editing);
     const isSelf = Boolean(editing && currentUserId && editing.id === currentUserId);
+    const [submittingCreate, setSubmittingCreate] = useState(false);
     const initialRole = editing?.role || allRoles.find((r) => r.name === 'admin')?.name || allRoles[0]?.name || 'admin';
     const initialPerms = editing
         ? [...editing.permissions]
@@ -66,7 +71,7 @@ export function AdminAccountModal({
         }));
     }
 
-    function submit(e: FormEvent) {
+    async function submit(e: FormEvent) {
         e.preventDefault();
         if (isEdit && editing) {
             form.transform((d) => ({
@@ -81,7 +86,52 @@ export function AdminAccountModal({
             form.patch(`/admin/users/${editing.id}`, { preserveScroll: true, onSuccess: onClose });
             return;
         }
-        form.post('/admin/users', { preserveScroll: true, onSuccess: onClose });
+        // Save directly in PostgreSQL and append the created user record without re-fetching /admin/users.
+        form.clearErrors();
+        setSubmittingCreate(true);
+        try {
+            const payload = {
+                name: form.data.name,
+                email: form.data.email,
+                password: form.data.password,
+                role: form.data.role,
+                permissions: selectedIsSuper ? [] : form.data.permissions,
+                hotel_scope: selectedIsAdminPortal && !selectedIsSuper ? form.data.hotel_scope : 'all',
+                assigned_hotel_ids: selectedIsAdminPortal && !selectedIsSuper && form.data.hotel_scope === 'assigned' ? form.data.assigned_hotel_ids : [],
+            };
+            const res = await fetch('/admin/users', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-XSRF-TOKEN': readXsrfToken(),
+                },
+                body: JSON.stringify(payload),
+            });
+            const body = (await res.json().catch(() => ({}))) as {
+                user?: AdminAccountRow;
+                message?: string;
+                errors?: Record<string, string | string[]>;
+            };
+            if (!res.ok) {
+                if (body.errors) {
+                    for (const [field, val] of Object.entries(body.errors)) {
+                        const msg = Array.isArray(val) ? val[0] : val;
+                        if (msg) form.setError(field as keyof typeof form.data, msg);
+                    }
+                } else {
+                    form.setError('email', body.message || 'Unable to create user.');
+                }
+                return;
+            }
+            if (body.user && onCreated) {
+                onCreated(body.user, body.message || 'User created.');
+            }
+            onClose();
+        } finally {
+            setSubmittingCreate(false);
+        }
     }
 
     if (typeof document === 'undefined') return null;
@@ -124,9 +174,6 @@ export function AdminAccountModal({
 
                 {!isSelf && allRoles.length > 0 && (
                     <div className="mt-4 border-t border-slate-200 pt-4">
-                        <div className="mb-2 flex items-center justify-between">
-                            <p className="text-xs font-bold text-slate-600 uppercase">Role (loaded from DB — upgrade or downgrade anytime)</p>
-                        </div>
                         <div className="grid gap-2.5 sm:grid-cols-2">
                             {allRoles.map((role) => {
                                 const selected = form.data.role === role.name;
@@ -187,7 +234,10 @@ export function AdminAccountModal({
                                     scope={form.data.hotel_scope}
                                     allHotels={allHotels}
                                     assignedIds={form.data.assigned_hotel_ids}
-                                    onScopeChange={(scope) => form.setData('hotel_scope', scope)}
+                                    onScopeChange={(scope) => {
+                                        form.setData('hotel_scope', scope);
+                                        if (scope === 'assigned') onEnsureHotels?.();
+                                    }}
                                     onAssignedChange={(ids) => form.setData('assigned_hotel_ids', ids)}
                                 />
                             </div>
@@ -205,8 +255,8 @@ export function AdminAccountModal({
 
                 <div className="mt-6 flex justify-end gap-2.5 border-t border-slate-200 pt-4">
                     <button type="button" onClick={onClose} className="cursor-pointer rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100">Cancel</button>
-                    <button type="submit" disabled={form.processing} className="cursor-pointer rounded-xl bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] px-5 py-2 text-sm font-bold text-white shadow-sm disabled:opacity-60">
-                        {form.processing ? 'Saving...' : isEdit ? 'Save Changes' : `Create ${formatRoleTitle(form.data.role)}`}
+                    <button type="submit" disabled={form.processing || submittingCreate} className="cursor-pointer rounded-xl bg-gradient-to-r from-[#1d70d8] to-[#0f5bb5] px-5 py-2 text-sm font-bold text-white shadow-sm disabled:opacity-60">
+                        {form.processing || submittingCreate ? 'Saving...' : isEdit ? 'Save Changes' : `Create ${formatRoleTitle(form.data.role)}`}
                     </button>
                 </div>
             </form>

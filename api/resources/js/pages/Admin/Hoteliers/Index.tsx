@@ -1,9 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { HotelierFormCard } from '../../../components/HotelierFormCard';
+import { PaginationBar } from '../../../components/PaginationBar';
 import { AppLayout } from '../../../layouts/AppLayout';
+import { useTablePageSize } from '../../../store/appStore';
 import type { User } from '../../../types/models';
 
 interface Props {
@@ -15,6 +17,15 @@ export default function AdminHoteliersIndex({ hoteliers, hotelCounts }: Props) {
     const [showCreate, setShowCreate] = useState(false);
     const [editing, setEditing] = useState<User | null>(null);
     const [deleting, setDeleting] = useState<User | null>(null);
+    const [perPage, setPerPage] = useTablePageSize('hoteliers');
+    const [page, setPage] = useState(1);
+
+    const lastPage = Math.max(1, Math.ceil(hoteliers.length / perPage));
+    const safePage = Math.min(page, lastPage);
+    const visibleHoteliers = useMemo(() => {
+        const start = (safePage - 1) * perPage;
+        return hoteliers.slice(start, start + perPage);
+    }, [hoteliers, safePage, perPage]);
 
     function handleDelete(hotelier: User) {
         setDeleting(hotelier);
@@ -60,7 +71,7 @@ export default function AdminHoteliersIndex({ hoteliers, hotelCounts }: Props) {
                                     </td>
                                 </tr>
                             ) : (
-                                hoteliers.map((h) => (
+                                visibleHoteliers.map((h) => (
                                     <tr key={h.id} className="hover:bg-stone-50/70">
                                         <td className="px-6 py-4 font-medium text-stone-900">{h.name}</td>
                                         <td className="px-6 py-4 text-stone-600">{h.email}</td>
@@ -99,6 +110,20 @@ export default function AdminHoteliersIndex({ hoteliers, hotelCounts }: Props) {
                         </tbody>
                     </table>
                 </div>
+
+                {hoteliers.length > 0 && (
+                    <PaginationBar
+                        page={safePage}
+                        perPage={perPage}
+                        total={hoteliers.length}
+                        itemLabel="hoteliers"
+                        onPageChange={setPage}
+                        onPerPageChange={(next) => {
+                            setPerPage(next);
+                            setPage(1);
+                        }}
+                    />
+                )}
 
                 <ConfirmDialog
                     open={Boolean(deleting)}

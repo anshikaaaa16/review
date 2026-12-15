@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { PaginationBar } from '@/components/PaginationBar';
 import { RoomMarkupTable, type RoomMarkupRow } from '@/components/RoomMarkupTable';
 import { AdminBookingsTable, type AdminBookingRow } from '@/components/AdminBookingsTable';
 import { ConfirmationLogTable, type BookingConfirmationLog } from '@/components/ConfirmationLogTable';
+import { useTablePageSize } from '@/store/appStore';
 
 export default function AdminBookingsIndex({
     bookings,
@@ -17,6 +19,17 @@ export default function AdminBookingsIndex({
 }) {
     const [tab, setTab] = useState<'bookings' | 'pricing' | 'confirmations'>('bookings');
     const [cancelTarget, setCancelTarget] = useState<AdminBookingRow | null>(null);
+    const [perPage, setPerPage] = useTablePageSize('bookings');
+    const [page, setPage] = useState(1);
+
+    const activeTotal = tab === 'bookings' ? bookings.length : tab === 'pricing' ? roomMarkups.length : confirmations.length;
+    const lastPage = Math.max(1, Math.ceil(activeTotal / perPage));
+    const safePage = Math.min(page, lastPage);
+    const start = (safePage - 1) * perPage;
+
+    const visibleBookings = useMemo(() => bookings.slice(start, start + perPage), [bookings, start, perPage]);
+    const visibleMarkups = useMemo(() => roomMarkups.slice(start, start + perPage), [roomMarkups, start, perPage]);
+    const visibleConfirmations = useMemo(() => confirmations.slice(start, start + perPage), [confirmations, start, perPage]);
 
     const confirmed = bookings.filter((b) => b.status === 'confirmed');
     const totalB2B = confirmed.reduce((s, b) => s + Number(b.b2b_total), 0);
@@ -63,14 +76,28 @@ export default function AdminBookingsIndex({
 
             {tab === 'bookings' ? (
                 <AdminBookingsTable
-                    bookings={bookings}
+                    bookings={visibleBookings}
                     onCancel={setCancelTarget}
                     onApprove={(b) => router.post(`/admin/bookings/${b.id}/approve`, {}, { preserveScroll: true })}
                 />
             ) : tab === 'pricing' ? (
-                <RoomMarkupTable rows={roomMarkups} />
+                <RoomMarkupTable rows={visibleMarkups} />
             ) : (
-                <ConfirmationLogTable logs={confirmations} />
+                <ConfirmationLogTable logs={visibleConfirmations} />
+            )}
+
+            {activeTotal > 0 && (
+                <PaginationBar
+                    page={safePage}
+                    perPage={perPage}
+                    total={activeTotal}
+                    itemLabel={tab === 'bookings' ? 'bookings' : tab === 'pricing' ? 'markup rules' : 'confirmations'}
+                    onPageChange={setPage}
+                    onPerPageChange={(next) => {
+                        setPerPage(next);
+                        setPage(1);
+                    }}
+                />
             )}
 
             <ConfirmDialog

@@ -1,10 +1,12 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { SidebarNav } from '../components/SidebarNav';
 import { splitBrandName, useBrandTheme } from '../lib/branding';
+import { invalidatePageCache } from '../lib/pageCache';
+import { appActions, buildUsersNavHref, useAppSelector, useTablePageSize } from '../store/appStore';
 import type { SharedProps } from '../types/models';
 
 interface AppLayoutProps {
@@ -13,10 +15,6 @@ interface AppLayoutProps {
     actions?: ReactNode;
     children: ReactNode;
 }
-
-// Module-level sync guard so returning from pgAdmin/psql triggers at most 1 silent reload (never 2-3 hits).
-let lastVisibilitySyncAt = Date.now();
-let visibilityReloadInFlight = false;
 
 export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps) {
     const page = usePage<SharedProps>();
@@ -34,47 +32,15 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
     const flashSuccess = typeof page.flash?.success === 'string' ? page.flash.success : null;
     const [confirmSignOut, setConfirmSignOut] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-    const [navLoading, setNavLoading] = useState(false);
-    const [darkMode, setDarkMode] = useState(() =>
-        typeof window !== 'undefined' ? window.localStorage.getItem('tf_theme') === 'dark' : false,
-    );
-
-    useEffect(() => {
-        const offStart = router.on('start', () => setNavLoading(true));
-        const offFinish = router.on('finish', () => setNavLoading(false));
-        return () => {
-            offStart();
-            offFinish();
-        };
-    }, []);
-
-    // Automatically re-sync live DB changes once when switching back to this tab (debounced, single listener).
-    useEffect(() => {
-        const onVisibility = () => {
-            if (document.visibilityState !== 'visible') return;
-            if (visibilityReloadInFlight || document.querySelector('[role="dialog"]')) return;
-            const now = Date.now();
-            if (now - lastVisibilitySyncAt < 15000) return;
-            lastVisibilitySyncAt = now;
-            visibilityReloadInFlight = true;
-            router.reload({
-                onFinish: () => {
-                    visibilityReloadInFlight = false;
-                },
-            });
-        };
-        document.addEventListener('visibilitychange', onVisibility);
-        return () => document.removeEventListener('visibilitychange', onVisibility);
-    }, []);
-
-    useEffect(() => {
-        document.documentElement.classList.toggle('dark', darkMode);
-        window.localStorage.setItem('tf_theme', darkMode ? 'dark' : 'light');
-    }, [darkMode]);
+    const mobileMenuOpen = useAppSelector((s) => s.mobileMenuOpen);
+    const navLoading = useAppSelector((s) => s.navLoading);
+    const darkMode = useAppSelector((s) => s.theme === 'dark');
+    const [usersPerPage] = useTablePageSize('users');
+    const usersHref = buildUsersNavHref(usersPerPage);
 
     function handleSignOut() {
         setSigningOut(true);
+        invalidatePageCache();
         router.post('/logout', {}, { onFinish: () => setSigningOut(false) });
     }
 
@@ -92,7 +58,7 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
                 canViewAudit={canViewAudit}
                 fullUrl={page.url}
                 mobileOpen={mobileMenuOpen}
-                onCloseMobile={() => setMobileMenuOpen(false)}
+                onCloseMobile={() => appActions.setMobileMenuOpen(false)}
             />
 
             <div className="flex min-w-0 flex-1 flex-col">
@@ -100,7 +66,7 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
                     <div className="flex items-center gap-3">
                         <button
                             type="button"
-                            onClick={() => setMobileMenuOpen(true)}
+                            onClick={() => appActions.setMobileMenuOpen(true)}
                             className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 p-2 text-[#0f2544] hover:bg-blue-50 lg:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                             aria-label="Open menu"
                         >
@@ -127,7 +93,7 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
                     <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                         {canManageUsers && (
                             <Link
-                                href="/admin/users"
+                                href={usersHref}
                                 className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition sm:px-3 sm:py-2 ${
                                     page.url.startsWith('/admin/users') || page.url.startsWith('/admin/admins') || page.url.startsWith('/admin/roles')
                                         ? 'border-[#1d70d8] bg-[#1d70d8] text-white'
@@ -158,7 +124,7 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
 
                         <button
                             type="button"
-                            onClick={() => setDarkMode((prev) => !prev)}
+                            onClick={() => appActions.toggleTheme()}
                             title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                             aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 sm:px-3 sm:py-2 dark:border-white/15 dark:bg-white/10 dark:text-slate-100"

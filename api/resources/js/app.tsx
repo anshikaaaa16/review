@@ -1,6 +1,12 @@
 import '../css/app.css';
 import { createInertiaApp } from '@inertiajs/react';
 
+import { installInertiaPageCache } from './lib/pageCache';
+import { initAppStore } from './store/appStore';
+
+initAppStore();
+installInertiaPageCache();
+
 void createInertiaApp({
     serverHead: true,
     progress: {
