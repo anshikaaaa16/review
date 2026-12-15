@@ -107,4 +107,35 @@ func TestUsersModuleReadFilterDowngradeSuperAdminDeletionAndDynamicRoles(t *test
 	client.ActingAs(&super1).DeleteJSON(fmt.Sprintf("/admin/users/%d", finUser.ID)).AssertNoContent()
 	client.ActingAs(&super1).DeleteJSON(fmt.Sprintf("/admin/users/%d", admin1.ID)).AssertNoContent()
 	client.ActingAs(&super1).DeleteJSON(fmt.Sprintf("/admin/roles/%d", roleRes.Role.ID)).AssertNoContent()
+
+	// 6. Dynamic Permission CRUD (/admin/permissions) + Pagination (GET /admin/users?page=1&per_page=1)
+	permRes := client.ActingAs(&super1).PostJSON("/admin/permissions", map[string]any{
+		"name":        "reports.export",
+		"module":      "reports",
+		"description": "Export revenue reports",
+	}).AssertCreated().JSON[struct {
+		Permission models.Permission `json:"permission"`
+	}]()
+	if permRes.Permission.Name != "reports.export" {
+		t.Fatalf("expected reports.export permission, got %q", permRes.Permission.Name)
+	}
+	client.ActingAs(&super1).PatchJSON(fmt.Sprintf("/admin/permissions/%d", permRes.Permission.ID), map[string]any{
+		"name":        "reports.export",
+		"module":      "reports",
+		"description": "Export CSV revenue reports",
+	}).AssertOK()
+	client.ActingAs(&super1).DeleteJSON(fmt.Sprintf("/admin/permissions/%d", permRes.Permission.ID)).AssertNoContent()
+
+	paged := client.ActingAs(&super1).GetJSON("/admin/users?page=1&per_page=1").AssertOK().JSON[struct {
+		Pagination struct {
+			Page     int `json:"page"`
+			PerPage  int `json:"per_page"`
+			Total    int `json:"total"`
+			LastPage int `json:"last_page"`
+		} `json:"pagination"`
+		PaginatedUsers []any `json:"paginated_users"`
+	}]()
+	if paged.Pagination.PerPage != 1 || len(paged.PaginatedUsers) != 1 || paged.Pagination.Total < 2 {
+		t.Fatalf("unexpected pagination result: %+v (len=%d)", paged.Pagination, len(paged.PaginatedUsers))
+	}
 }

@@ -31,11 +31,11 @@ func (f *RoleForm) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	roleRows, allPerms, err := services.From(r).Roles.List(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 	if r.WantsJSON() && r.Header.Get("X-Inertia") == "" {
+		roleRows, allPerms, err := services.From(r).Roles.List(r)
+		if err != nil {
+			return web.Fail(err)
+		}
 		return web.JSON(map[string]any{"roles": roleRows, "all_permissions": allPerms})
 	}
 	data, err := services.From(r).Users.List(r, services.UserFilter{})
@@ -45,7 +45,9 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("Admin/Admins/Index", inertia.Props{
 		"admins":            data.Admins,
 		"allUsers":          data.Users,
-		"roles":             roleRows,
+		"paginatedUsers":    data.PaginatedUsers,
+		"pagination":        data.Pagination,
+		"roles":             data.RoleRows,
 		"allRoles":          data.AllRoles,
 		"allPermissions":    data.AllPermissions,
 		"everyPermission":   data.AllPermissions,

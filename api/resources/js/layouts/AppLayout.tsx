@@ -14,6 +14,10 @@ interface AppLayoutProps {
     children: ReactNode;
 }
 
+// Module-level sync guard so returning from pgAdmin/psql triggers at most 1 silent reload (never 2-3 hits).
+let lastVisibilitySyncAt = Date.now();
+let visibilityReloadInFlight = false;
+
 export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps) {
     const page = usePage<SharedProps>();
     const branding = useBrandTheme();
@@ -45,23 +49,23 @@ export function AppLayout({ title, subtitle, actions, children }: AppLayoutProps
         };
     }, []);
 
-    // Automatically re-sync live DB changes (e.g., direct PostgreSQL edits) when returning to this browser tab.
+    // Automatically re-sync live DB changes once when switching back to this tab (debounced, single listener).
     useEffect(() => {
-        let lastSync = Date.now();
-        const syncOnFocus = () => {
+        const onVisibility = () => {
             if (document.visibilityState !== 'visible') return;
-            if (document.querySelector('[role="dialog"]')) return;
+            if (visibilityReloadInFlight || document.querySelector('[role="dialog"]')) return;
             const now = Date.now();
-            if (now - lastSync < 15000) return;
-            lastSync = now;
-            router.reload();
+            if (now - lastVisibilitySyncAt < 15000) return;
+            lastVisibilitySyncAt = now;
+            visibilityReloadInFlight = true;
+            router.reload({
+                onFinish: () => {
+                    visibilityReloadInFlight = false;
+                },
+            });
         };
-        document.addEventListener('visibilitychange', syncOnFocus);
-        window.addEventListener('focus', syncOnFocus);
-        return () => {
-            document.removeEventListener('visibilitychange', syncOnFocus);
-            window.removeEventListener('focus', syncOnFocus);
-        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => document.removeEventListener('visibilitychange', onVisibility);
     }, []);
 
     useEffect(() => {

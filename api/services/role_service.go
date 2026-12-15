@@ -189,3 +189,79 @@ func normalizePortal(raw string) string {
 		return "admin"
 	}
 }
+
+type PermissionInput struct {
+	Name        string
+	Module      string
+	Description *string
+}
+
+func (s *RoleService) CreatePermission(ctx context.Context, in PermissionInput) (*models.Permission, error) {
+	name := strings.TrimSpace(strings.ToLower(in.Name))
+	module := strings.TrimSpace(strings.ToLower(in.Module))
+	if name == "" {
+		return nil, &ValidationError{Field: "name", Message: "Permission key is required (e.g. reports.export)."}
+	}
+	if module == "" {
+		if parts := strings.SplitN(name, ".", 2); len(parts) > 0 && parts[0] != "" {
+			module = parts[0]
+		} else {
+			module = "general"
+		}
+	}
+	if dup, err := s.roles.PermissionNameExistsExcept(ctx, name, 0); err != nil {
+		return nil, err
+	} else if dup {
+		return nil, &ValidationError{Field: "name", Message: "A permission with this key already exists."}
+	}
+	created, err := s.roles.CreatePermission(ctx, name, module, trimOptStr(in.Description))
+	if err != nil {
+		return nil, err
+	}
+	rbac.InvalidateAll()
+	return created, nil
+}
+
+func (s *RoleService) UpdatePermission(ctx context.Context, permID int64, in PermissionInput) (*models.Permission, error) {
+	existing, err := s.roles.FindPermissionByID(ctx, permID)
+	if err != nil || existing == nil {
+		if err == nil {
+			err = ErrNotFound
+		}
+		return nil, err
+	}
+	name := strings.TrimSpace(strings.ToLower(in.Name))
+	module := strings.TrimSpace(strings.ToLower(in.Module))
+	if name == "" {
+		return nil, &ValidationError{Field: "name", Message: "Permission key is required."}
+	}
+	if module == "" {
+		module = existing.Module
+	}
+	if dup, err := s.roles.PermissionNameExistsExcept(ctx, name, existing.ID); err != nil {
+		return nil, err
+	} else if dup {
+		return nil, &ValidationError{Field: "name", Message: "Another permission already uses this key."}
+	}
+	updated, err := s.roles.UpdatePermission(ctx, existing.ID, name, module, trimOptStr(in.Description))
+	if err != nil {
+		return nil, err
+	}
+	rbac.InvalidateAll()
+	return updated, nil
+}
+
+func (s *RoleService) DeletePermission(ctx context.Context, permID int64) (*models.Permission, error) {
+	existing, err := s.roles.FindPermissionByID(ctx, permID)
+	if err != nil || existing == nil {
+		if err == nil {
+			err = ErrNotFound
+		}
+		return nil, err
+	}
+	if err := s.roles.DeletePermission(ctx, existing.ID); err != nil {
+		return nil, err
+	}
+	rbac.InvalidateAll()
+	return existing, nil
+}

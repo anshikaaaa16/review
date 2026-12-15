@@ -26,6 +26,11 @@ type RoleRepository interface {
 	UpdateRole(ctx context.Context, id int64, name string, description *string, portalAccess string, isSuperAdmin bool) (*models.Role, error)
 	SyncRolePermissions(ctx context.Context, roleID int64, permNames []string) error
 	DeleteRole(ctx context.Context, id int64) error
+	FindPermissionByID(ctx context.Context, id int64) (*models.Permission, error)
+	PermissionNameExistsExcept(ctx context.Context, name string, exceptID int64) (bool, error)
+	CreatePermission(ctx context.Context, name, module string, description *string) (*models.Permission, error)
+	UpdatePermission(ctx context.Context, id int64, name, module string, description *string) (*models.Permission, error)
+	DeletePermission(ctx context.Context, id int64) error
 }
 
 type PostgresRoleRepo struct{}
@@ -139,5 +144,44 @@ func (PostgresRoleRepo) SyncRolePermissions(ctx context.Context, roleID int64, p
 
 func (PostgresRoleRepo) DeleteRole(ctx context.Context, id int64) error {
 	_, err := db.Exec(ctx, "DELETE FROM roles WHERE id = ?", id)
+	return err
+}
+
+func (PostgresRoleRepo) FindPermissionByID(ctx context.Context, id int64) (*models.Permission, error) {
+	p, err := db.SelectOne[models.Permission](ctx, "SELECT * FROM permissions WHERE id = ?", id)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	return &p, err
+}
+
+func (PostgresRoleRepo) PermissionNameExistsExcept(ctx context.Context, name string, exceptID int64) (bool, error) {
+	if exceptID <= 0 {
+		return db.SelectOne[bool](ctx, "SELECT EXISTS(SELECT 1 FROM permissions WHERE LOWER(name) = LOWER(?))", name)
+	}
+	return db.SelectOne[bool](ctx, "SELECT EXISTS(SELECT 1 FROM permissions WHERE LOWER(name) = LOWER(?) AND id <> ?)", name, exceptID)
+}
+
+func (PostgresRoleRepo) CreatePermission(ctx context.Context, name, module string, description *string) (*models.Permission, error) {
+	p, err := db.SelectOne[models.Permission](ctx, `
+		INSERT INTO permissions (name, module, description, created_at, updated_at)
+		VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		RETURNING *
+	`, name, module, description)
+	return &p, err
+}
+
+func (PostgresRoleRepo) UpdatePermission(ctx context.Context, id int64, name, module string, description *string) (*models.Permission, error) {
+	p, err := db.SelectOne[models.Permission](ctx, `
+		UPDATE permissions
+		SET name = ?, module = ?, description = ?, updated_at = CURRENT_TIMESTAMP
+		WHERE id = ?
+		RETURNING *
+	`, name, module, description, id)
+	return &p, err
+}
+
+func (PostgresRoleRepo) DeletePermission(ctx context.Context, id int64) error {
+	_, err := db.Exec(ctx, "DELETE FROM permissions WHERE id = ?", id)
 	return err
 }

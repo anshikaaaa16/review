@@ -148,11 +148,21 @@ export function AdminAccountModal({
                                             <p className={`text-xs font-extrabold ${isSuper ? 'text-amber-900' : 'text-[#0f2544]'}`}>
                                                 {formatRoleTitle(role.name)}
                                             </p>
-                                            {role.portal_access && (
-                                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 uppercase">
-                                                    {role.portal_access}
+                                            {isSuper ? (
+                                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 uppercase">
+                                                    Full Access
                                                 </span>
-                                            )}
+                                            ) : role.portal_access ? (
+                                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 uppercase">
+                                                    {role.portal_access === 'admin'
+                                                        ? 'Admin Portal'
+                                                        : role.portal_access === 'hotelier'
+                                                          ? 'Hotelier Portal'
+                                                          : role.portal_access === 'agent'
+                                                            ? 'Agent API'
+                                                            : role.portal_access}
+                                                </span>
+                                            ) : null}
                                         </div>
                                         {role.description && (
                                             <p className="mt-0.5 text-[11px] text-slate-500">{role.description}</p>

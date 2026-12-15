@@ -71,15 +71,21 @@ export function RoleFormModal({ editing, allPermissions, onClose }: Props) {
                     />
                     <div>
                         <label className="mb-1.5 block text-xs font-bold text-slate-700">Portal Access *</label>
-                        <select
-                            value={form.data.portal_access}
-                            onChange={(e) => form.setData('portal_access', e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-[#1d70d8] focus:outline-none"
-                        >
-                            <option value="admin">Admin Operations Portal (/admin/*)</option>
-                            <option value="hotelier">Hotelier Partner Portal (/hotelier/*)</option>
-                            <option value="agent">B2B Travel Agent Portal (/api/v1/*)</option>
-                        </select>
+                        {form.data.is_superadmin ? (
+                            <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-sm font-bold text-amber-900">
+                                Full Platform Access (SuperAdmin)
+                            </div>
+                        ) : (
+                            <select
+                                value={form.data.portal_access}
+                                onChange={(e) => form.setData('portal_access', e.target.value)}
+                                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-[#1d70d8] focus:outline-none"
+                            >
+                                <option value="admin">Admin Operations Portal (/admin/*)</option>
+                                <option value="hotelier">Hotelier Partner Portal (/hotelier/*)</option>
+                                <option value="agent">B2B Travel Agent Portal (/api/v1/*)</option>
+                            </select>
+                        )}
                     </div>
                 </div>
 

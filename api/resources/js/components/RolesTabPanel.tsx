@@ -34,14 +34,19 @@ export function RolesTabPanel({ roles, allPermissions, modalOpen, editing, onOpe
                                 <div>
                                     <div className="flex flex-wrap items-center gap-2">
                                         <h3 className="text-base font-extrabold text-[#0f2544] capitalize">{r.name}</h3>
-                                        {r.is_superadmin && (
+                                        {r.is_superadmin ? (
                                             <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 uppercase">
-                                                SuperAdmin Wildcard
+                                                Full Platform Access
+                                            </span>
+                                        ) : (
+                                            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-[#1d70d8] uppercase">
+                                                {r.portal_access === 'hotelier'
+                                                    ? 'Hotelier Portal'
+                                                    : r.portal_access === 'agent'
+                                                      ? 'Agent API'
+                                                      : 'Admin Portal'}
                                             </span>
                                         )}
-                                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-[#1d70d8] uppercase">
-                                            Portal: {r.portal_access || 'admin'}
-                                        </span>
                                         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
                                             {r.users_count} {r.users_count === 1 ? 'user' : 'users'}
                                         </span>

@@ -27,6 +27,17 @@ type UserFilter struct {
 	Query      string
 	Role       string
 	Permission string
+	Page       int
+	PerPage    int
+}
+
+type PaginationMeta struct {
+	Page     int `json:"page"`
+	PerPage  int `json:"per_page"`
+	Total    int `json:"total"`
+	LastPage int `json:"last_page"`
+	From     int `json:"from"`
+	To       int `json:"to"`
 }
 
 type UserAccountInput struct {
@@ -38,7 +49,10 @@ type UserAccountInput struct {
 
 type UserDirectoryData struct {
 	Users             []UserAccountRow
+	PaginatedUsers    []UserAccountRow
+	Pagination        PaginationMeta
 	Admins            []UserAccountRow
+	RoleRows          []RoleRow
 	AllRoles          []models.Role
 	AllPermissions    []models.Permission
 	DefaultAdminPerms []string
@@ -145,6 +159,60 @@ func (s *UserService) List(ctx context.Context, filter UserFilter) (UserDirector
 			out.Admins = append(out.Admins, row)
 		}
 	}
+
+	// Build RoleRows from the already-loaded data (zero duplicate DB queries!).
+	userCountByRole := make(map[int64]int64, len(out.AllRoles))
+	for _, u := range rawUsers {
+		if u.RoleID != nil {
+			userCountByRole[*u.RoleID]++
+		}
+	}
+	out.RoleRows = make([]RoleRow, 0, len(out.AllRoles))
+	for _, r := range out.AllRoles {
+		rp := out.RoleDefaultPerms[r.Name]
+		if r.IsSuperAdmin {
+			rp = allPermNames
+		}
+		if rp == nil {
+			rp = []string{}
+		}
+		out.RoleRows = append(out.RoleRows, RoleRow{
+			Role:        r,
+			UsersCount:  userCountByRole[r.ID],
+			Permissions: rp,
+		})
+	}
+
+	// Clean server-side pagination over the matched users list.
+	perPage := filter.PerPage
+	if perPage <= 0 {
+		perPage = 10
+	}
+	if perPage > 100 {
+		perPage = 100
+	}
+	total := len(out.Users)
+	lastPage := max((total+perPage-1)/perPage, 1)
+	page := filter.Page
+	if page < 1 {
+		page = 1
+	}
+	if page > lastPage {
+		page = lastPage
+	}
+	start := (page - 1) * perPage
+	end := min(start+perPage, total)
+	from, to := 0, 0
+	if total > 0 {
+		from, to = start+1, end
+		out.PaginatedUsers = out.Users[start:end]
+	} else {
+		out.PaginatedUsers = []UserAccountRow{}
+	}
+	out.Pagination = PaginationMeta{
+		Page: page, PerPage: perPage, Total: total, LastPage: lastPage, From: from, To: to,
+	}
+
 	return out, nil
 }
 

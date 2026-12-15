@@ -62,29 +62,31 @@ func parseUserID(r *web.Request) (int64, bool) {
 }
 
 func Index(r *web.Request) *web.Response {
+	page, _ := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("page")))
+	perPage, _ := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("per_page")))
 	filter := services.UserFilter{
 		Query:      strings.TrimSpace(r.URL.Query().Get("q")),
 		Role:       strings.TrimSpace(r.URL.Query().Get("role")),
 		Permission: strings.TrimSpace(r.URL.Query().Get("permission")),
+		Page:       page,
+		PerPage:    perPage,
 	}
 	data, err := services.From(r).Users.List(r, filter)
 	if err != nil {
 		return web.Fail(err)
 	}
-	roleRows, _, err := services.From(r).Roles.List(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 	tab := strings.TrimSpace(r.URL.Query().Get("tab"))
-	if tab != "roles" {
+	if tab != "roles" && tab != "permissions" {
 		tab = "users"
 	}
 	if r.WantsJSON() && r.Header.Get("X-Inertia") == "" {
 		return web.JSON(map[string]any{
 			"users":               data.Users,
+			"paginated_users":     data.PaginatedUsers,
+			"pagination":          data.Pagination,
 			"admins":              data.Admins,
 			"all_users":           data.Users,
-			"roles":               roleRows,
+			"roles":               data.RoleRows,
 			"all_roles":           data.AllRoles,
 			"all_permissions":     data.AllPermissions,
 			"every_permission":    data.AllPermissions,
@@ -97,7 +99,9 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("Admin/Admins/Index", inertia.Props{
 		"admins":            data.Admins,
 		"allUsers":          data.Users,
-		"roles":             roleRows,
+		"paginatedUsers":    data.PaginatedUsers,
+		"pagination":        data.Pagination,
+		"roles":             data.RoleRows,
 		"allRoles":          data.AllRoles,
 		"allPermissions":    data.AllPermissions,
 		"everyPermission":   data.AllPermissions,

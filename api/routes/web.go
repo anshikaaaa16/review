@@ -121,6 +121,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 	admin.Middleware(rbac.Permission("role.manage")).Post("/roles", roles.Store).Name("roles.store")
 	admin.Middleware(rbac.Permission("role.manage")).Match([]string{http.MethodPut, http.MethodPatch}, "/roles/{role}", roles.Update).Name("roles.update")
 	admin.Middleware(rbac.Permission("role.manage")).Delete("/roles/{role}", roles.Destroy).Name("roles.destroy")
+	admin.Middleware(rbac.Permission("role.manage")).Post("/permissions", roles.StorePermission).Name("permissions.store")
+	admin.Middleware(rbac.Permission("role.manage")).Match([]string{http.MethodPut, http.MethodPatch}, "/permissions/{permission}", roles.UpdatePermission).Name("permissions.update")
+	admin.Middleware(rbac.Permission("role.manage")).Delete("/permissions/{permission}", roles.DestroyPermission).Name("permissions.destroy")
 
 	// Hotelier Portal - gated by DB-driven roles.portal_access = 'hotelier' (cache-first)
 	hotelier := authenticated.Prefix("/hotelier").Name("hotelier.").Middleware(rbac.Portal("hotelier"))
